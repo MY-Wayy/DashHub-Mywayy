@@ -279,5 +279,12 @@
   "settings.who_title": "Хто може під'єднатися",
   "settings.who_hint": "Пристрої, які ви дозволяєте по одному, і всі інші у вашій мережі.",
   "settings.screen_more": "Інші параметри",
-  "settings.kw_star": "github зірка star підтримати дякую подобається"
+  "settings.kw_star": "github зірка star підтримати дякую подобається",
+  "settings.active_dock_live": "Active",
+  "settings.active_dock_local": "This PC",
+  "settings.active_dock_tabs": "{n} screens",
+  "settings.active_docks": "Active dock devices",
+  "settings.active_docks_hint": "Devices currently showing a live DashHub dock screen, including network-allowed browsers.",
+  "settings.active_docks_none": "No active dock devices right now.",
+  "settings.kw_active-docks": "dock active connected devices iphone browser live screen"
 }

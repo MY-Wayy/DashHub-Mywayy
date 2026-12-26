@@ -279,5 +279,12 @@
   "settings.who_title": "Quién puede conectarse",
   "settings.who_hint": "Los dispositivos que permites uno a uno y todos los demás de tu red.",
   "settings.screen_more": "Más opciones",
-  "settings.kw_star": "github estrella star apoyar gracias gustar"
+  "settings.kw_star": "github estrella star apoyar gracias gustar",
+  "settings.active_dock_live": "Active",
+  "settings.active_dock_local": "This PC",
+  "settings.active_dock_tabs": "{n} screens",
+  "settings.active_docks": "Active dock devices",
+  "settings.active_docks_hint": "Devices currently showing a live DashHub dock screen, including network-allowed browsers.",
+  "settings.active_docks_none": "No active dock devices right now.",
+  "settings.kw_active-docks": "dock active connected devices iphone browser live screen"
 }

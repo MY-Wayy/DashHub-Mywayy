@@ -78,6 +78,7 @@ const INDEX: [tab: Tab, id: string, label: string][] = [
 	["sounds", "sound-done", "editor.sound_when_an_agent_is_done"],
 	["sounds", "sound-error", "editor.sound_when_an_agent_hits_an_error"],
 	["sounds", "soundboard", "sounds.manager"],
+	["devices", "active-docks", "settings.active_docks"],
 	["devices", "screens", "settings.connect_cast"],
 	["devices", "browsers", "settings.who_title"],
 	["devices", "address", "access.address_to_open"],

@@ -170,10 +170,12 @@ def listed(app):
             client = companion.browser_client(uid, settings.get("clients") or [])
             out.append({"id": f"a:{uid}", "kind": "android", "name": (client or {}).get("name") or view.get("name") or view.get("model") or "Android",
                         "can": view["screen"].get("can", "view"), "online": bool(view.get("online")), "ip": view.get("address")})
+    viewers = app.get("viewers")
     for client in settings.get("clients") or []:
         if isinstance(client, dict) and client.get("ip") and client["ip"] not in wifi:
+            online = bool(client["ip"] in viewers) if isinstance(viewers, dict) else None
             out.append({"id": f"b:{client['ip']}", "kind": "browser", "name": client.get("name") or names.get(client["ip"]) or client["ip"],
-                        "can": client.get("can") or "view", "online": None, "ip": client["ip"]})
+                        "can": client.get("can") or "view", "online": online, "ip": client["ip"]})
     decks = app.get("streamdeck")
     info = getattr(decks, "info", None) if decks else None
     if isinstance(info, dict) and info.get("serial"):

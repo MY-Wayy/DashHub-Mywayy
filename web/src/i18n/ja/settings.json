@@ -279,5 +279,12 @@
   "settings.who_title": "接続できるデバイス",
   "settings.who_hint": "個別に許可したデバイスと、ネットワーク上のその他すべてのデバイス。",
   "settings.screen_more": "その他のオプション",
-  "settings.kw_star": "github スター star 応援 いいね ありがとう"
+  "settings.kw_star": "github スター star 応援 いいね ありがとう",
+  "settings.active_dock_live": "アクティブ",
+  "settings.active_dock_local": "このPC",
+  "settings.active_dock_tabs": "{n}画面",
+  "settings.active_docks": "アクティブなドック端末",
+  "settings.active_docks_hint": "現在DashHub画面を開いている端末の一覧です。",
+  "settings.active_docks_none": "現在アクティブなドック端末はありません。",
+  "settings.kw_active-docks": "dock active connected devices iphone browser live screen"
 }

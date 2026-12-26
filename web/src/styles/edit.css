@@ -7183,7 +7183,13 @@ a.btn {
 }
 
 .cast-link.ok {
-	color: var(--text);
+	color: #60a5fa;
+	font-weight: 600;
+}
+
+.screens-state-on {
+	color: #60a5fa;
+	font-weight: 600;
 }
 
 .cast-link.lost {

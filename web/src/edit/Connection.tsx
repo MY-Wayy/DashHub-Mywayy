@@ -4,7 +4,7 @@ import { locale, t } from "../core/i18n";
 import { Icon } from "../core/icons";
 import { checkPort, getNetwork, getSettings, restartAndOpen, saveSettings, type AccessState, type Network, type Settings, type SettingsView } from "../core/server";
 import { api, deck, deckRev, editingServer, hosting, pageIndex, say, type Deck as DeckConfig } from "../core/store";
-import { AccessAsking, AccessList, connections, usePhoneAddress, WebAddress } from "./Access";
+import { AccessAsking, AccessList, ActiveDocks, connections, usePhoneAddress, WebAddress } from "./Access";
 import { CastScreens } from "./Cast";
 import { reach, Screens, type ScreensTab } from "./DeviceMap";
 import { mutate, saving, selected } from "./model";
@@ -434,6 +434,9 @@ export function Devices({ live, refresh, go }: { live: AccessState; refresh: () 
 	const s = view.settings;
 	return (
 		<>
+			<Group id="active-docks" icon="monitor" title={t("settings.active_docks")} hint={t("settings.active_docks_hint")}>
+				<ActiveDocks live={live} onSave={save} refresh={refresh} />
+			</Group>
 			<Group id="connect" icon="plus" title={t("settings.connect_title")} hint={t("settings.connect_hint")}>
 				<Address view={view} net={net} />
 				<AccessAsking settings={s} live={live} onSave={save} refresh={refresh} waiting={s.others === "none"} />

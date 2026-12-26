@@ -279,5 +279,12 @@
   "settings.who_title": "Kimler bağlanabilir",
   "settings.who_hint": "Tek tek izin verdiğin cihazlar ve ağındaki diğer herkes.",
   "settings.screen_more": "Diğer seçenekler",
-  "settings.kw_star": "github yıldız star destek teşekkür beğen"
+  "settings.kw_star": "github yıldız star destek teşekkür beğen",
+  "settings.active_dock_live": "Active",
+  "settings.active_dock_local": "This PC",
+  "settings.active_dock_tabs": "{n} screens",
+  "settings.active_docks": "Active dock devices",
+  "settings.active_docks_hint": "Devices currently showing a live DashHub dock screen, including network-allowed browsers.",
+  "settings.active_docks_none": "No active dock devices right now.",
+  "settings.kw_active-docks": "dock active connected devices iphone browser live screen"
 }

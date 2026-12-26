@@ -101,6 +101,9 @@ async def events(req):
     queue.ip, queue.tab, queue.hidden = req.remote, req.query.get("tab"), False
     queue.token = req.cookies.get(devices.screen_cookie(settings))
     queue.editing = urlsplit(req.headers.get("Referer", "")).path.startswith(EDITORS)
+    queue.ua = req.headers.get("User-Agent", "")
+    queue.role = req.get("role") or ("control" if req.get("commands") else "view")
+    queue.connected_at = time.time()
     device = devices.for_ip(req.app, req.remote)
     mirror, hub = host.mirror, getattr(host, "hub", None)
     wants_server = req.query.get("deck") == "server" and req["role"] == "admin" and host.mirror is not None

@@ -259,7 +259,12 @@ export function Screens({ go, adder }: { go: (tab: ScreensTab) => void; adder?: 
 													<small class="hint">
 														{t(KIND_LABEL[d.kind] ?? "hosting.kind_browser")}
 														{d.ip && d.ip !== d.name && ` · ${d.ip}`}
-														{state && ` · ${state}`}
+														{state && (
+															<>
+																{" · "}
+																<span class={!d.paused && d.online === true ? "screens-state-on" : undefined}>{state}</span>
+															</>
+														)}
 													</small>
 												</span>
 											</span>

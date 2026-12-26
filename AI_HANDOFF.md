@@ -1,7 +1,7 @@
 # AI Session Handoff
 
 ## Metadata
-- Last Updated: 2026-12-27 03:32 (KST)
+- Last Updated: 2026-12-27 04:19 (KST)
 - Last OS / Tool: macOS / Kilo Code
 - Branch / Git Status: `custom` (`origin/custom` 추적, 워킹 트리 clean)
 
@@ -15,7 +15,12 @@
   - **Apple 미리 알림 (`plugins/apple_reminders/`)**: macOS EventKit 네이티브 헬퍼(`native/DashHubReminders.m` + `Info.plist` → `data/apple_reminders_helper`), 6개 목록·색상·순서 구분, 빠른 목록 필터 필 & `list` 고정 필터, 완료 체크 + 5초 실행 취소
   - **Antigravity MCP 질문 브리지 (`plugins/agents/mcp_ask.py`)**: stdlib stdio MCP 서버(`dashhub-ask` → `ask_user_dashhub`), `approvals.ASKING` 허용, `~/.gemini/config/mcp_config.json` 등록 완료
   - **Kilo Code 브리지 & 전용 질문 위젯 (`plugins/agents/bridges/opencode.js`, `plugin.py`, `widget.js`, `AgentHooks.tsx`)**: `kilo` 정식 등록, Kilo 로컬 서버(`4096`) Basic 인증(`KILO_SERVER_PASSWORD`) + SDK `client.question.reply`/`permission.reply` + 비동기 `permission.ask` 미러링(`~/.config/kilo/plugins/dashhub.js` 설치), `agents.questions` 위젯 및 **`질문 & 승인`** 페이지 배치
-  - **유동 우선순위 모드 & 네비게이션 토글 (`web/src/deck/priority.ts`, `Deck.tsx`, `store.ts`, `deck.css`)**: P0~P5 위계, 배터리 1:1 코너 도킹, 미리 알림/캘린더/질문 50% 리밸런싱 + 절반 분할, 1회성 목록색 테두리 애니메이션, 번개(`bolt`) ON/OFF 토글, 일반 프로필 사이드 레일 숨김/복원 버튼(`dashhub.hideNav`)
+  - **유동 우선순위 모드 & 3손가락 스와이프 네비게이션 토글 (`web/src/deck/priority.ts`, `Deck.tsx`, `store.ts`, `deck.css`)**:
+    - P0~P5 위계, 배터리 1:1 코너 도킹, 미리 알림/캘린더/질문 50% 리밸런싱 + 절반 분할, 1회성 목록색 테두리 애니메이션, 번개(`bolt`) ON/OFF 토글
+    - 플로팅 페이지 열기 버튼(`.nav-show`) 제거 및 **세 손가락 스와이프(오른쪽=목록 열기, 왼쪽=목록 숨기기)** + 데스크톱 `Cmd/Ctrl + \` 단축키 추가 (`dashhub.hideNav` 저장)
+  - **활성화된 독 기기 실시간 조회 (`server/dashhub/{web.py,routes/preferences.py,devices.py}`, `web/src/edit/{Access.tsx,Connection.tsx,Settings.tsx}`)**:
+    - `GET /api/admin/access`에 `active_docks` 추가 (`editing=False`인 모든 실시간 SSE 독 세션 + Companion/Cast 집계, OS/브라우저 판별, 권한/화면 수/미등록 기기 1클릭 등록 지원), `devices.listed()` 브라우저 `online` 상태 실제 판별 보완
+    - Editor → **설정 → 기기 및 화면 → 활성화된 독 기기** 섹션에서 실시간(2초 폴링) 확인 가능; `표시 중`/`활성화됨`/`연결됨` 상태 텍스트 파란색(`#60a5fa`) 하이라이트 적용 (`DeviceMap.tsx`, `edit.css`)
   - **AirPods 3유닛 배터리 (`server/dashhub/macos/hardware.py`, `plugins/battery/*`)**: `left`/`right`/`case` 개별 잔량(`parts`) 추출 및 Apple 스타일 3열 원형 게이지 표시
   - **macOS 외부 모니터 밝기 & 전면 앱 전환 (`server/dashhub/builtin/brightness.py`, `server/dashhub/focus.py`)**: DDC/CI 무응답(`6e80be`) 시 CoreGraphics 감마 폴백(`CGSetDisplayTransferByFormula`), `lsappinfo_pid()` 따옴표 없는 `pid = ...` 파싱 수정으로 `system.focus` 복구
 - **진행 중 / 미완료 작업**:
@@ -49,8 +54,8 @@
 - 없음 (이전 `companion/gradle/wrapper/gradle-wrapper.properties` 미커밋 변경도 정리됨; Antigravity `agy`의 VS Code 동시 질문/승인 미지원만 엔진 제약으로 기록 유지).
 
 ## 8. Session Log (최근 5개만 유지)
-- [2026-12-27 | macOS | Kilo Code] `custom` 브랜치 커밋(`b1ddb51c`)·`origin/custom` 푸시 및 `.kilocode/rules/handoff.md` 기반 `AI_HANDOFF.md` 스냅샷 저장
+- [2026-12-27 | macOS | Kilo Code] `표시 중` / 활성 상태 텍스트 파란색(`#60a5fa`) 하이라이트 적용 (`DeviceMap.tsx`, `edit.css`)
+- [2026-12-27 | macOS | Kilo Code] Editor 설정(기기 및 화면)에 실시간 `활성화된 독 기기(active_docks)` 목록 구현 및 브라우저 온라인 상태 표시 보완
+- [2026-12-27 | macOS | Kilo Code] 플로팅 페이지 열기 버튼(`.nav-show`) 제거 및 세 손가락 스와이프(오른쪽 열기/왼쪽 닫기)·`Cmd/Ctrl+\` 단축키 구현
+- [2026-12-27 | macOS | Kilo Code] `custom` 브랜치 커밋(`b1ddb51c`, `39a3bced`)·`origin/custom` 푸시 및 `.kilocode/rules/handoff.md` 기반 `AI_HANDOFF.md` 스냅샷 저장
 - [2026-12-27 | macOS | Kilo Code] macOS `lsappinfo_pid()` 파싱 오류(`system.focus=''`) 수정으로 앱 기반 프로필 자동 전환 복구
-- [2026-12-27 | macOS | Kilo Code] 외부 모니터 DDC/CI 무응답(`6e80be`)으로 밝기 슬라이더가 숨겨지던 문제 해결 (`brightness.py` CoreGraphics 감마 폴백 추가)
-- [2026-12-27 | macOS | Kilo Code] 덱 화면 왼쪽 페이지 목록(네비게이션 레일) 숨김/복원 버튼 일반 프로필 확장 및 `dashhub.hideNav` 영구 저장
-- [2026-12-27 | macOS | Kilo Code] AirPods 왼쪽·오른쪽·본체(케이스) 개별 배터리(`parts`) 추출 및 Apple 스타일 3유닛 위젯 표시 구현·검증

@@ -279,5 +279,12 @@
   "settings.who_title": "谁可以连接",
   "settings.who_hint": "你逐个允许的设备，以及网络中的其他所有设备。",
   "settings.screen_more": "更多选项",
-  "settings.kw_star": "github 星标 star 支持 喜欢 感谢"
+  "settings.kw_star": "github 星标 star 支持 喜欢 感谢",
+  "settings.active_dock_live": "已激活",
+  "settings.active_dock_local": "本机",
+  "settings.active_dock_tabs": "{n} 个屏幕",
+  "settings.active_docks": "已激活的扩展坞设备",
+  "settings.active_docks_hint": "当前正在显示 DashHub 仪表盘的设备列表。",
+  "settings.active_docks_none": "当前没有已激活的扩展坞设备。",
+  "settings.kw_active-docks": "dock active connected devices iphone browser live screen"
 }

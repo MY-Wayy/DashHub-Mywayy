@@ -696,10 +696,21 @@ function useUpdatesBanner() {
 	}, [list.join("\n"), banner.value]);
 }
 
+function touchCenter(touches: TouchList) {
+	let x = 0;
+	let y = 0;
+	for (let i = 0; i < touches.length; i++) {
+		x += touches[i].clientX;
+		y += touches[i].clientY;
+	}
+	return { x: x / touches.length, y: y / touches.length };
+}
+
 export function Deck() {
 	const d = deck.value;
 	const track = useRef<HTMLDivElement>(null);
 	const swipe = useRef<{ x: number; y: number; on: boolean; warm?: boolean; t?: number } | null>(null);
+	const three = useRef<{ x: number; y: number; fired: boolean } | null>(null);
 	useTheme(d);
 	const dim = useIdle(d?.idle.seconds ?? 0, !editing.value, Boolean(d?.idle.wake_only));
 	useEffect(() => void (dimmed.value = dim), [dim]);
@@ -769,6 +780,26 @@ export function Deck() {
 	const profile = d.profiles?.find((p) => p.id === profileId);
 	const side = d.screen?.side ?? (phone.value ? "bottom" : "left");
 	const immersive = !editing.value && (navHidden.value || hidesNav(profile, navFor));
+	const showNav = () => {
+		setNavHidden(false);
+		if (profile?.immersive) setNavFor(profile.id);
+	};
+	const hideNav = () => {
+		setNavFor(null);
+		if (!profile?.immersive) setNavHidden(true);
+	};
+	useEffect(() => {
+		const onKey = (e: KeyboardEvent) => {
+			if (editing.value || !(e.metaKey || e.ctrlKey) || e.key !== "\\") return;
+			const tag = (e.target as HTMLElement | null)?.tagName;
+			if (tag === "INPUT" || tag === "TEXTAREA" || (e.target as HTMLElement | null)?.isContentEditable) return;
+			e.preventDefault();
+			if (navHidden.value || hidesNav(profile, navFor)) showNav();
+			else hideNav();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => window.removeEventListener("keydown", onKey);
+	}, [profileId, profile?.immersive, navFor]);
 	const index = Math.min(pageIndex.value, count - 1);
 	const shift = (dx: number, animate: boolean) => {
 		const el = track.current;
@@ -777,27 +808,55 @@ export function Deck() {
 		el.style.transition = animate ? (slideMs ? "" : `transform ${RELEASE_MS}ms var(--ease)`) : "none";
 		el.style.transform = `translateX(calc(${-index * 100}% + ${dx}px))`;
 	};
+	const cancelOneFinger = () => {
+		if (!swipe.current) return;
+		swipe.current = null;
+		shift(0, true);
+		settle();
+	};
 
 	return (
 		<div
 			class={`deck deck-enter${immersive ? " immersive" : ""}${phone.value ? " phone" : ""}${backdrop(d.theme) ? " photo" : ""}`}
 			data-side={side}
-			style={{ "--slide": `${slideMs}ms`, "--rail": `${d.screen?.size ?? 60}px`, ...backdrop(d.theme) }}>
-			{immersive && (
-				<button
-					type="button"
-					class="nav-show"
-					data-noswipe
-					aria-label={t("hub.show_navigation")}
-					title={t("hub.show_navigation")}
-					onClick={() => {
-						setNavHidden(false);
-						if (profile?.immersive) setNavFor(profile.id);
-					}}>
-					<Icon name="menu" size={20} />
-					{!online.value && <span class="nav-show-off" />}
-				</button>
-			)}
+			style={{ "--slide": `${slideMs}ms`, "--rail": `${d.screen?.size ?? 60}px`, ...backdrop(d.theme) }}
+			onTouchStart={(e) => {
+				if (editing.value) return;
+				if (e.touches.length === 3) {
+					cancelOneFinger();
+					const c = touchCenter(e.touches);
+					three.current = { x: c.x, y: c.y, fired: false };
+				} else if (e.touches.length > 3) {
+					three.current = null;
+				}
+			}}
+			onTouchMove={(e) => {
+				if (editing.value) return;
+				if (e.touches.length !== 3) {
+					if (e.touches.length > 3) three.current = null;
+					return;
+				}
+				cancelOneFinger();
+				const c = touchCenter(e.touches);
+				if (!three.current) {
+					three.current = { x: c.x, y: c.y, fired: false };
+					return;
+				}
+				if (three.current.fired) return;
+				const dx = c.x - three.current.x;
+				const dy = c.y - three.current.y;
+				if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.25) {
+					three.current.fired = true;
+					if (dx > 0) showNav();
+					else hideNav();
+				}
+			}}
+			onTouchEnd={(e) => {
+				if (e.touches.length < 3) three.current = null;
+			}}
+			onTouchCancel={() => {
+				three.current = null;
+			}}>
 			<nav class="rail" ref={rail} aria-label={t("editor.pages")} hidden={immersive}>
 				{(d.profiles?.length ?? 0) > 0 && !pinnedPages.value.length && (
 					<button
@@ -879,10 +938,7 @@ export function Deck() {
 							class="rail-btn rail-immersive"
 							aria-label={t("hub.hide_navigation")}
 							title={t("hub.hide_navigation")}
-							onClick={() => {
-								setNavFor(null);
-								if (!profile?.immersive) setNavHidden(true);
-							}}>
+							onClick={hideNav}>
 							<Icon name={side === "right" ? "panel-right" : "panel-left"} size={20} />
 						</button>
 					)}
@@ -891,9 +947,10 @@ export function Deck() {
 			<main
 				class="pages"
 				onPointerDown={(e) => {
-					if (!(e.target as HTMLElement).closest("[data-noswipe]")) swipe.current = { x: e.clientX, y: e.clientY, on: false };
+					if (!three.current && !(e.target as HTMLElement).closest("[data-noswipe]")) swipe.current = { x: e.clientX, y: e.clientY, on: false };
 				}}
 				onPointerMove={(e) => {
+					if (three.current) return;
 					const s = swipe.current;
 					if (!s) return;
 					let dx = e.clientX - s.x;

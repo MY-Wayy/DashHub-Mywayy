@@ -258,6 +258,55 @@ function useClients(onSave: AccessProps["onSave"], refresh: () => void) {
 	return { busy, setBusy, put, allow };
 }
 
+const DOCK_ICON = { browser: "globe", companion: "smartphone", cast: "tv", local: "computer" } as const;
+
+export function ActiveDocks({ live, onSave, refresh }: Pick<AccessProps, "live" | "onSave" | "refresh">) {
+	const { busy, allow } = useClients(onSave, refresh);
+	const docks = live.active_docks ?? [];
+	if (!docks.length) return <p class="hint access-empty">{t("settings.active_docks_none")}</p>;
+	return (
+		<div class="access-list" role="list">
+			{docks.map((d) => {
+				const roleLabel = d.role === "admin" ? t("settings.active_dock_local") : t(CAN_LABEL[d.role]);
+				const sub = [
+					d.device !== d.name ? d.device : "",
+					d.ip !== d.name ? d.ip : "",
+					roleLabel,
+					d.tabs > 1 ? t("settings.active_dock_tabs", { n: d.tabs }) : "",
+				]
+					.filter(Boolean)
+					.join(" · ");
+				return (
+					<div role="listitem" key={`${d.kind}:${d.ip}`} class="access-row cast-row">
+						<span class="cast-open">
+							<span class="access-dot ok" />
+							<Icon name={DOCK_ICON[d.kind] ?? "globe"} size={16} />
+							<span class="cast-name">
+								<strong>{d.name}</strong>
+								<span>{sub}</span>
+							</span>
+						</span>
+						<span class="cast-link ok" role="status">
+							{t("settings.active_dock_live")}
+						</span>
+						{!d.registered && !d.local && d.kind === "browser" && (
+							<button
+								type="button"
+								class="mini"
+								disabled={busy}
+								aria-label={t("access.allow_ip", { ip: d.ip })}
+								title={t("access.allow")}
+								onClick={() => void allow(d.ip, d.role === "control" ? "control" : "view")}>
+								<Icon name="plus" size={16} />
+							</button>
+						)}
+					</div>
+				);
+			})}
+		</div>
+	);
+}
+
 export function AccessAsking({ settings, live, onSave, refresh, waiting }: AccessProps & { waiting?: boolean }) {
 	const { busy, allow } = useClients(onSave, refresh);
 	const clients = live.clients ?? settings.clients;

@@ -441,6 +441,75 @@ async def put_settings(req):
     return web.json_response({**_settings_view(app), "restart": restart})
 
 
+def _device_label_from_ua(ua):
+    s = (ua or "").lower()
+    if "dashhub" in s and "android" in s:
+        return "DashHub Companion"
+    os_name = ("iPhone" if "iphone" in s else "iPad" if "ipad" in s else "Android" if "android" in s
+               else "macOS" if "mac os x" in s or "macintosh" in s else "Windows" if "windows" in s
+               else "Linux" if "linux" in s else "")
+    browser = ("Edg/" in (ua or "") and "Edge") or ("Firefox/" in (ua or "") and "Firefox") or (
+        "Chrome/" in (ua or "") and "Chrome") or ("Safari/" in (ua or "") and "Safari") or ""
+    if os_name and browser:
+        return f"{os_name} · {browser}"
+    return os_name or browser or "Browser"
+
+
+def _active_docks(app, clients, casts, wifi, names):
+    host = app["host"]
+    by_key = {}
+    for q in list(host.clients):
+        ip = getattr(q, "ip", None)
+        if not ip or ip == "link" or getattr(q, "editing", False):
+            continue
+        if ip in wifi:
+            kind = "companion"
+        elif any(c.get("ip") == ip for c in (app["settings"].get("casts") or []) if isinstance(c, dict)):
+            kind = "cast"
+        elif ip in LOCAL:
+            kind = "local"
+        else:
+            kind = "browser"
+        key = (kind, ip)
+        device = _device_label_from_ua(getattr(q, "ua", ""))
+        since = getattr(q, "connected_at", None)
+        if key not in by_key:
+            cinfo = clients.get(ip) or {}
+            cast_info = next((c for c in (app["settings"].get("casts") or []) if isinstance(c, dict) and c.get("ip") == ip), {})
+            label = cinfo.get("name") or cast_info.get("name") or names.get(ip) or (device if ip in LOCAL else ip)
+            by_key[key] = {
+                "ip": "127.0.0.1" if ip in LOCAL else ip,
+                "kind": kind,
+                "name": label,
+                "device": device,
+                "role": getattr(q, "role", "view") or "view",
+                "local": ip in LOCAL,
+                "registered": ip in clients or ip in casts,
+                "tabs": 1,
+                "since": since,
+            }
+        else:
+            entry = by_key[key]
+            entry["tabs"] += 1
+            if since and (not entry["since"] or since < entry["since"]):
+                entry["since"] = since
+    for ip, uid in wifi.items():
+        if ("companion", ip) not in by_key:
+            info = clients.get(ip) or {}
+            by_key[("companion", ip)] = {
+                "ip": ip,
+                "kind": "companion",
+                "name": info.get("name") or names.get(ip) or uid,
+                "device": "DashHub Companion",
+                "role": info.get("can") or "control",
+                "local": False,
+                "registered": True,
+                "tabs": 1,
+                "since": None,
+            }
+    return sorted(by_key.values(), key=lambda d: (d["local"], d["ip"]))
+
+
 @routes.get("/api/admin/access")
 async def access_route(req):
     app = req.app
@@ -458,8 +527,10 @@ async def access_route(req):
     named = {c["ip"]: c.get("name") for c in settings["clients"]}
     moved = [{"ip": ip, "from": claim["from"], "name": named.get(claim["from"]) or claim["from"]}
              for ip in list(app.get("claims", {})) if (claim := claim_of(app, ip))]
+    active_docks = _active_docks(app, clients, casts, wifi, names)
     return web.json_response({"refused": refused, "moved": moved, "connected": connected, "clients": list(clients.values()),
-                              "casts": casts, "names": names, "shared": shared_address()}, headers={"Cache-Control": "no-store"})
+                              "casts": casts, "names": names, "shared": shared_address(), "active_docks": active_docks},
+                             headers={"Cache-Control": "no-store"})
 
 
 @routes.post("/api/admin/access/moved")

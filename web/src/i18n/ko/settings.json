@@ -279,5 +279,12 @@
   "settings.who_title": "연결할 수 있는 기기",
   "settings.who_hint": "하나씩 허용한 기기와 네트워크의 다른 모든 기기예요.",
   "settings.screen_more": "추가 옵션",
-  "settings.kw_star": "github 별 스타 star 응원 좋아요 감사"
+  "settings.kw_star": "github 별 스타 star 응원 좋아요 감사",
+  "settings.active_dock_live": "활성화됨",
+  "settings.active_dock_local": "이 PC",
+  "settings.active_dock_tabs": "{n}개 화면",
+  "settings.active_docks": "활성화된 독 기기",
+  "settings.active_docks_hint": "지금 대시보드 화면이 열려 있는 기기 목록입니다(기타 허용 기기 포함).",
+  "settings.active_docks_none": "현재 활성화된 독 역할의 기기가 없습니다.",
+  "settings.kw_active-docks": "독 활성 연결 기기 아이폰 브라우저 실시간 화면 dock active"
 }

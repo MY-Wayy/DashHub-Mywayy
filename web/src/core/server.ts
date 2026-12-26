@@ -26,6 +26,17 @@ export type Settings = {
 	api_limits?: Record<string, number>;
 };
 export type Moved = { ip: string; from: string; name: string };
+export type ActiveDock = {
+	ip: string;
+	kind: "browser" | "companion" | "cast" | "local";
+	name: string;
+	device: string;
+	role: "admin" | "control" | "view";
+	local: boolean;
+	registered: boolean;
+	tabs: number;
+	since?: number | null;
+};
 export type AccessState = {
 	refused: string[];
 	/** Known browsers that came from a new address while the old one is in use: the owner says whether it is the same device. */
@@ -36,6 +47,7 @@ export type AccessState = {
 	clients?: (Client & { companionId?: string })[];
 	casts?: string[];
 	names?: Record<string, string>;
+	active_docks?: ActiveDock[];
 };
 const ADDRESS =
 	/^(?:(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}|(?=.{1,253}$)(?=.*[a-z])[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*)$/i;
