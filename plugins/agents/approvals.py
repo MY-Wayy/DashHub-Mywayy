@@ -7,7 +7,7 @@ LOCALES = Path(__file__).parent / "locales"
 SAFE_TOOLS = {"Read", "Glob", "Grep", "LS", "WebFetch", "WebSearch", "TodoWrite", "AskUserQuestion", "read_file", "list_directory", "glob",
               "grep", "search_file_content", "fs_read", "view", "ls"}
 MAX_DETAIL = 100_000
-ASKING = {"claude", "opencode", "qwen", "workbuddy", "zcode", "kiro"}
+ASKING = {"claude", "opencode", "kilo", "antigravity", "qwen", "workbuddy", "zcode", "kiro"}
 
 
 def risky(event):
@@ -31,7 +31,7 @@ def choices(agent, event, rules=True):
         "projectSettings": i18n.t("agents.always_allow_for_this_project", LOCALES),
         "userSettings": i18n.t("agents.always_allow_for_my_account", LOCALES),
     }
-    if agent == "opencode" and rules:
+    if agent in ("opencode", "kilo") and rules:
         options.append({"id": "always", "label": i18n.t("agents.allow_for_this_session", LOCALES)})
         results["always"] = {"behavior": "allow", "remember": "session"}
     suggestions = event.get("permission_suggestions")
@@ -140,7 +140,7 @@ def answer(agent, event, asked, answers):
         joined[q["question"]] = ", ".join([_quoted(x) for x in labels] + ([other] if other else []))
         lists.append(picked)
     decision = {"behavior": "allow", "updatedInput": {**event["tool_input"], "answers": joined}}
-    return {**decision, "lists": lists} if agent == "opencode" else decision
+    return {**decision, "lists": lists} if agent in ("opencode", "kilo") else decision
 
 
 def codex_question(arguments):

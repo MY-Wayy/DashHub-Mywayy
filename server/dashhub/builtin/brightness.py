@@ -94,7 +94,44 @@ def linux_displays(target=None, value=0, relative=False):
 
 
 DISPLAY_SERVICES = "/System/Library/PrivateFrameworks/DisplayServices.framework/DisplayServices"
+GAMMA_FLOOR = 0.15
 _panel = None
+_gamma_base = {}
+_gamma_used = False
+
+
+def mac_gamma_level(display):
+    from Quartz import CGGetDisplayTransferByFormula
+
+    err, rmin, rmax, rgam, gmin, gmax, ggam, bmin, bmax, bgam = CGGetDisplayTransferByFormula(
+        display, None, None, None, None, None, None, None, None, None
+    )
+    if err:
+        return None
+    _gamma_base.setdefault(display, (rmin, rgam, gmin, ggam, bmin, bgam))
+    avg = (rmax + gmax + bmax) / 3.0
+    if avg <= GAMMA_FLOOR:
+        return 0
+    return percentage((avg - GAMMA_FLOOR) / (1.0 - GAMMA_FLOOR) * 100.0)
+
+
+def mac_gamma_set(display, percent):
+    global _gamma_used
+    from Quartz import CGGetDisplayTransferByFormula, CGSetDisplayTransferByFormula
+
+    pct = percentage(percent)
+    if display not in _gamma_base:
+        err, rmin, _, rgam, gmin, _, ggam, bmin, _, bgam = CGGetDisplayTransferByFormula(
+            display, None, None, None, None, None, None, None, None, None
+        )
+        base = (0.0, 1.0, 0.0, 1.0, 0.0, 1.0) if err else (rmin, rgam, gmin, ggam, bmin, bgam)
+        _gamma_base[display] = base
+    rmin, rgam, gmin, ggam, bmin, bgam = _gamma_base[display]
+    scale = 1.0 if pct >= 100 else GAMMA_FLOOR + (1.0 - GAMMA_FLOOR) * (pct / 100.0)
+    if CGSetDisplayTransferByFormula(display, rmin, scale, rgam, gmin, scale, ggam, bmin, scale, bgam) != 0:
+        return None
+    _gamma_used = True
+    return pct
 
 
 def mac_panel():
@@ -145,8 +182,9 @@ def mac_displays(target=None, value=0, relative=False, panel=None, external=None
     return result
 
 
-def mac_external(others, target, value, relative, external=None):
-    """Screens Apple's control does not drive: over DDC on Apple silicon, else through the Homebrew brightness tool."""
+def mac_external(others, target, value, relative, external=None, gamma=None):
+    """Screens Apple's control does not drive: over DDC on Apple silicon, software gamma fallback, or Homebrew tool."""
+    use_gamma = gamma if gamma is not None else (external is None)
     if external is None:
         from ..macos.ddc import screens as external
     externals = [o for o in others if not o[2]]
@@ -161,9 +199,29 @@ def mac_external(others, target, value, relative, external=None):
                 continue
             if level is not None and target is not None:
                 level = external.set(i, percentage(level + value if relative else value))
+            elif level is None and use_gamma and i < len(externals):
+                did = externals[i][1]
+                cur = mac_gamma_level(did)
+                if cur is not None:
+                    level = mac_gamma_set(did, cur + value if relative else value) if target is not None else cur
             result[key] = (f"External display {i + 1}", level, "core.brightness_ddc_unavailable")
     if not others:
         return result
+    if use_gamma:
+        remaining = []
+        for n, display, builtin in others:
+            key = f"mac_{display:x}"
+            if not builtin:
+                cur = mac_gamma_level(display)
+                if cur is not None:
+                    if target in (None, "all", key):
+                        level = mac_gamma_set(display, cur + value if relative else value) if target is not None else cur
+                        result[key] = (f"Display {n + 1}", level, "core.brightness_unsupported")
+                    continue
+            remaining.append((n, display, builtin))
+        others = remaining
+        if not others:
+            return result
     exe = xdg.which("brightness")
     answer = command(exe, "-l") if exe else ""
     indices = dict(re.findall(r"^display (\d+): .*\bID (0x[0-9a-f]+)", answer or "", re.M))
@@ -244,6 +302,11 @@ class Brightness(Plugin):
         self.lock = asyncio.Lock()
         self.displays = {}
         await asyncio.to_thread(asleep)
+
+    async def stop(self):
+        if sys.platform == "darwin" and _gamma_used:
+            from Quartz import CGDisplayRestoreColorSyncSettings
+            await asyncio.to_thread(CGDisplayRestoreColorSyncSettings)
 
     def _state(self):
         levels = {key: level / 100 for key, (_, level, _) in self.displays.items() if level is not None}

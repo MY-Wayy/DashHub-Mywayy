@@ -12,5 +12,8 @@
   "battery.disconnected": "desconectado,",
   "battery.level": "{level} %",
   "battery.no_wireless_devices": "Ningún dispositivo inalámbrico",
-  "battery.connected_mice_headsets_and_controllers_show": "Los ratones, auriculares y mandos conectados aparecen aquí con su carga."
+  "battery.connected_mice_headsets_and_controllers_show": "Los ratones, auriculares y mandos conectados aparecen aquí con su carga.",
+  "battery.left": "Izq.",
+  "battery.right": "Der.",
+  "battery.case": "Estuche"
 }

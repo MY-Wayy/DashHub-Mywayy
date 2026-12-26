@@ -434,5 +434,9 @@
 	"hub.read_r_write_w_mb_s": "读取 {r} · 写入 {w} MB/s",
 	"hub.n_mb_s": "{n} MB/s",
 	"hub.battery_of_this_pc": "这台电脑的电池",
-	"hub.n_plugged_in": "{n}%，已接通电源"
+	"hub.n_plugged_in": "{n}%，已接通电源",
+	"hub.dismiss_priority": "暂时关闭",
+	"hub.dynamic_priority": "动态优先模式",
+	"hub.dynamic_priority_off": "动态优先模式已关闭",
+	"hub.dynamic_priority_on": "动态优先模式已开启"
 }

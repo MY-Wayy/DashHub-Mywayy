@@ -21,6 +21,9 @@ import {
 	closeSheet,
 	deck,
 	dimmed,
+	dismissedPriority,
+	dismissPriority,
+	dynamicPriority,
 	editing,
 	effectiveProfile,
 	enabledPlugins,
@@ -29,6 +32,7 @@ import {
 	ink,
 	machineFor,
 	machinesInSight,
+	navHidden,
 	online,
 	onPhoto,
 	openProfile,
@@ -41,6 +45,7 @@ import {
 	readings,
 	say,
 	scoped,
+	setNavHidden,
 	sheet,
 	shownPages,
 	live as state,
@@ -48,6 +53,7 @@ import {
 	systemOf,
 	textInk,
 	toast,
+	toggleDynamicPriority,
 	type Deck as DeckConfig,
 	type Page,
 	type PluginInfo,
@@ -59,6 +65,7 @@ import { LinkLayer, useClock } from "./Link";
 import { SaverFace } from "./Saver";
 import { saverAt } from "./idle";
 import { laid, layoutKey, sideOf } from "./layout";
+import { applyPriority, detectTriggers } from "./priority";
 import { stack, STACK_COLS } from "./stack";
 
 const companionQuery = new URLSearchParams(location.search);
@@ -218,9 +225,21 @@ const WHY: Record<string, [string, string]> = {
 	update: ["hub.ext_update_on_server", "download"],
 };
 
-export function Tile({ w, box, machine }: { w: Widget; box?: Box; machine?: string }) {
+export function Tile({
+	w,
+	box,
+	machine,
+	priority,
+	highlight,
+}: {
+	w: Widget;
+	box?: Box;
+	machine?: string;
+	priority?: { color: string; docked?: boolean; onDismiss?: () => void };
+	highlight?: { color: string; sig: string };
+}) {
 	const Component = widgetFor(w.type);
-	const shown = isShown(w);
+	const shown = priority ? true : isShown(w);
 	const pid = plugin(w.type),
 		info = plugins.value.find((p) => p.id === pid);
 	const away = info?.relayed || (!Component && !info) ? relayStatus(w, machine, pid, info) : machineStatus(w, machine);
@@ -234,14 +253,40 @@ export function Tile({ w, box, machine }: { w: Widget; box?: Box; machine?: stri
 			: pin === "server"
 				? t("hosting.short_server")
 				: String((readings()[`pc-${pin.slice(3)}`] as { name?: string } | undefined)?.name ?? "PC");
+	const prioColor = priority?.color || highlight?.color;
+	const cls = [
+		"tile",
+		shown ? "" : "gone",
+		away && away.kind !== "server" ? "away" : "",
+		priority ? "prio-in" : "",
+		priority?.docked ? "prio-corner" : "",
+		!priority && highlight ? "prio-ping" : "",
+	]
+		.filter(Boolean)
+		.join(" ");
 	return (
 		<div
-			class={`tile${shown ? "" : " gone"}${away && away.kind !== "server" ? " away" : ""}`}
+			class={cls}
 			data-type={w.type}
 			data-id={w.id}
+			data-prio-sig={highlight?.sig}
 			data-nofit={w.textFit === false ? "" : undefined}
 			inert={!shown}
-			style={{ ...place(box ?? w), ...tileStyle(w) }}>
+			style={{ ...place(box ?? w), ...tileStyle(w), ...(prioColor ? { "--prio-c": prioColor } : {}) }}>
+			{priority?.onDismiss && (
+				<button
+					type="button"
+					class="prio-dismiss"
+					data-noswipe
+					aria-label={t("hub.dismiss_priority")}
+					title={t("hub.dismiss_priority")}
+					onClick={(e) => {
+						e.stopPropagation();
+						priority.onDismiss!();
+					}}>
+					<Icon name="x" size={14} />
+				</button>
+			)}
 			{away?.kind === "server" && (
 				<span class="tile-from" title={why!}>
 					{t("hosting.short_server")}
@@ -282,7 +327,17 @@ export function PageGrid({ page: given, live = true }: { page: Page; live?: bool
 	const page = useMemo(() => (own ? laid<Widget, Page>(given, own) : given), [given, own]);
 	const scrolls = phone.value && !editing.value;
 	const stacked = scrolls && !own;
-	const boxes = stacked ? stack(page.widgets.filter(isShown)) : arrange(page.widgets, isShown);
+	const dynOn = !editing.value && dynamicPriority.value;
+	const now = useClock(live && dynOn, 30000);
+	const visibleWidgets = page.widgets.filter(isShown);
+	const baseBoxes = stacked ? stack(visibleWidgets) : arrange(page.widgets, isShown);
+	const gridCols = stacked ? STACK_COLS : page.cols * 2;
+	const gridRows = page.rows * 2;
+	const triggers = dynOn ? detectTriggers(state.value, now.getTime()) : [];
+	const plan = dynOn
+		? applyPriority(visibleWidgets, baseBoxes, gridCols, gridRows, triggers, dismissedPriority.value, stacked)
+		: { boxes: baseBoxes, injected: [], highlights: new Map<string, { color: string; sig: string }>(), extraRows: 0 };
+	const boxes = plan.boxes;
 	const drawn =
 		(stacked ? "s" : "") +
 		page.widgets
@@ -290,6 +345,7 @@ export function PageGrid({ page: given, live = true }: { page: Page; live?: bool
 				const b = boxes.get(w.id) ?? w;
 				return `${w.id}:${b.x},${b.y},${b.w},${b.h}`;
 			})
+			.concat(plan.injected.map((it) => `${it.key}:${it.box.x},${it.box.y},${it.box.w},${it.box.h}`))
 			.join("|");
 	const grid = useRef<HTMLDivElement>(null);
 	const sizes = useRef(new Map<string, [number, number, number, number]>());
@@ -310,9 +366,20 @@ export function PageGrid({ page: given, live = true }: { page: Page; live?: bool
 		sizes.current = next;
 	}, [drawn, live]);
 	return (
-		<div class={`grid${scrolls ? " stack" : ""}`} ref={grid} style={{ "--cols": stacked ? STACK_COLS : page.cols * 2, "--rows": page.rows * 2 }}>
-			{page.widgets.map((w) => (
-				<Tile key={w.id} w={w} box={boxes.get(w.id)} machine={page.machine} />
+		<div class={`grid${scrolls ? " stack" : ""}`} ref={grid} style={{ "--cols": gridCols, "--rows": gridRows + plan.extraRows }}>
+			{page.widgets
+				.filter((w) => !dynOn || !isShown(w) || boxes.has(w.id))
+				.map((w) => (
+					<Tile key={w.id} w={w} box={boxes.get(w.id)} machine={page.machine} highlight={plan.highlights.get(w.id)} />
+				))}
+			{plan.injected.map((it) => (
+				<Tile
+					key={`${it.key}:${it.sig}`}
+					w={it.widget}
+					box={it.box}
+					machine={page.machine}
+					priority={{ color: it.color, docked: it.docked, onDismiss: () => dismissPriority(it.key, it.sig) }}
+				/>
 			))}
 		</div>
 	);
@@ -495,6 +562,14 @@ function ProfileSheet() {
 				<button type="button" class={`pf-key${choice.follow ? " on" : ""}`} aria-pressed={choice.follow} disabled={choice.locked} onClick={toggleFollow}>
 					<Icon name="app" size={22} />
 					<span>{t("hub.follow_the_app_in_front")}</span>
+				</button>
+				<button
+					type="button"
+					class={`pf-key${dynamicPriority.value ? " on" : ""}`}
+					aria-pressed={dynamicPriority.value}
+					onClick={() => say(t(toggleDynamicPriority() ? "hub.dynamic_priority_on" : "hub.dynamic_priority_off"))}>
+					<Icon name="bolt" size={22} />
+					<span>{t("hub.dynamic_priority")}</span>
 				</button>
 			</div>
 			<p class="sheet-sub">
@@ -692,7 +767,8 @@ export function Deck() {
 	const pages = shownPages.value;
 	const count = pages.length;
 	const profile = d.profiles?.find((p) => p.id === profileId);
-	const immersive = !editing.value && hidesNav(profile, navFor);
+	const side = d.screen?.side ?? (phone.value ? "bottom" : "left");
+	const immersive = !editing.value && (navHidden.value || hidesNav(profile, navFor));
 	const index = Math.min(pageIndex.value, count - 1);
 	const shift = (dx: number, animate: boolean) => {
 		const el = track.current;
@@ -705,10 +781,19 @@ export function Deck() {
 	return (
 		<div
 			class={`deck deck-enter${immersive ? " immersive" : ""}${phone.value ? " phone" : ""}${backdrop(d.theme) ? " photo" : ""}`}
-			data-side={d.screen?.side ?? (phone.value ? "bottom" : "left")}
+			data-side={side}
 			style={{ "--slide": `${slideMs}ms`, "--rail": `${d.screen?.size ?? 60}px`, ...backdrop(d.theme) }}>
 			{immersive && (
-				<button type="button" class="nav-show" data-noswipe aria-label={t("hub.show_navigation")} title={t("hub.show_navigation")} onClick={() => setNavFor(profile!.id)}>
+				<button
+					type="button"
+					class="nav-show"
+					data-noswipe
+					aria-label={t("hub.show_navigation")}
+					title={t("hub.show_navigation")}
+					onClick={() => {
+						setNavHidden(false);
+						if (profile?.immersive) setNavFor(profile.id);
+					}}>
 					<Icon name="menu" size={20} />
 					{!online.value && <span class="nav-show-off" />}
 				</button>
@@ -735,6 +820,17 @@ export function Deck() {
 					</button>
 				))}
 				<div class="rail-end">
+					{!editing.value && (
+						<button
+							type="button"
+							class={`rail-btn rail-prio${dynamicPriority.value ? " on" : ""}`}
+							aria-pressed={dynamicPriority.value}
+							aria-label={t("hub.dynamic_priority")}
+							title={t(dynamicPriority.value ? "hub.dynamic_priority_on" : "hub.dynamic_priority_off")}
+							onClick={() => say(t(toggleDynamicPriority() ? "hub.dynamic_priority_on" : "hub.dynamic_priority_off"))}>
+							<Icon name="bolt" size={20} />
+						</button>
+					)}
 					{canFull && (
 						<button
 							type="button"
@@ -777,14 +873,17 @@ export function Deck() {
 							<Icon name="alert" size={20} />
 						</span>
 					)}
-					{!editing.value && profile?.immersive && navFor === profile.id && (
+					{!editing.value && (
 						<button
 							type="button"
 							class="rail-btn rail-immersive"
 							aria-label={t("hub.hide_navigation")}
 							title={t("hub.hide_navigation")}
-							onClick={() => setNavFor(null)}>
-							<Icon name="fullscreen" size={22} />
+							onClick={() => {
+								setNavFor(null);
+								if (!profile?.immersive) setNavHidden(true);
+							}}>
+							<Icon name={side === "right" ? "panel-right" : "panel-left"} size={20} />
 						</button>
 					)}
 				</div>

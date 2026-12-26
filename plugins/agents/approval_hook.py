@@ -4,7 +4,7 @@ import re
 import socket
 import sys
 
-APPROVERS = {"claude", "codex", "copilot", "cursor", "muse", "opencode", "qwen", "workbuddy", "zcode", "kiro", "antigravity"}
+APPROVERS = {"claude", "codex", "copilot", "cursor", "muse", "opencode", "kilo", "qwen", "workbuddy", "zcode", "kiro", "antigravity"}
 ANTIGRAVITY_ASKS = {"run_command"}
 CLINE = {"TaskStart": "taskStart", "TaskResume": "taskResume", "TaskCancel": "taskCancel", "TaskComplete": "taskComplete",
          "PreToolUse": "preToolUse", "PostToolUse": "postToolUse", "UserPromptSubmit": "userPromptSubmit", "PreCompact": "preCompact"}

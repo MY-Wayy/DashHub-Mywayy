@@ -12,5 +12,8 @@
   "battery.disconnected": "disconnesso, ",
   "battery.level": "{level}%",
   "battery.no_wireless_devices": "Nessun dispositivo wireless",
-  "battery.connected_mice_headsets_and_controllers_show": "Mouse, cuffie e controller connessi compaiono qui con la loro carica."
+  "battery.connected_mice_headsets_and_controllers_show": "Mouse, cuffie e controller connessi compaiono qui con la loro carica.",
+  "battery.left": "Left",
+  "battery.right": "Right",
+  "battery.case": "Case"
 }

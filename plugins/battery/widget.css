@@ -209,3 +209,145 @@
 .bt-chip .bt-level {
   font-size: calc(clamp(12px, 26cqmin, 18px) * var(--ts, 1));
 }
+
+/* Apple-style multi-unit battery display (AirPods Left / Right / Case) */
+.bt-ring .bt-item.bt-multi {
+  display: grid;
+  grid-template: "name" auto "parts" minmax(0, 1fr) / minmax(0, 1fr);
+  justify-items: stretch;
+  align-content: center;
+  gap: clamp(4px, 6cqh, 10px);
+}
+
+.bt-ring .bt-item.bt-multi .bt-name {
+  text-align: center;
+}
+
+.bt-row .bt-item.bt-multi {
+  display: grid;
+  grid-template: "icon name" auto "parts parts" auto / auto minmax(0, 1fr);
+  align-content: center;
+  gap: clamp(4px, 8cqh, 8px) 6px;
+}
+
+.bt-chip .bt-item.bt-multi {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: center;
+  gap: 3px;
+}
+
+.bt-parts {
+  grid-area: parts;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(3px, 3cqw, 8px);
+  align-items: center;
+  min-width: 0;
+}
+
+.bt-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bt-part.na {
+  opacity: 0.45;
+}
+
+.bt-part-dial {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: clamp(26px, 28cqw, 58px);
+}
+
+.bt-part-arc {
+  width: 100%;
+  height: auto;
+  fill: none;
+  stroke: var(--raise);
+  stroke-linecap: round;
+  stroke-width: 9;
+}
+
+.bt-part-fill {
+  stroke: var(--text-2);
+  transition: stroke-dasharray 600ms var(--ease);
+}
+
+.bt-part.low .bt-part-fill {
+  stroke: var(--accent-hi);
+}
+
+.bt-part-glyph {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  margin-top: 8%;
+  color: var(--text);
+}
+
+.bt-glyph {
+  width: clamp(12px, 12cqw, 22px);
+  height: clamp(12px, 12cqw, 22px);
+}
+
+.bt-part-val {
+  color: var(--text);
+  font-size: calc(clamp(10px, 11cqw, 16px) * var(--ts, 1));
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.bt-part.low .bt-part-val {
+  color: var(--accent-hi);
+}
+
+.bt-part-lbl {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--text-2);
+  font-size: calc(clamp(9px, 8cqw, 12px) * var(--ts, 1));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bt-row .bt-part-dial {
+  width: clamp(22px, 16cqw, 40px);
+}
+
+.bt-row .bt-part-val {
+  font-size: calc(clamp(10px, 18cqh, 15px) * var(--ts, 1));
+}
+
+.bt-row .bt-part-lbl {
+  font-size: calc(clamp(9px, 13cqh, 12px) * var(--ts, 1));
+}
+
+.bt-chip .bt-part-dial {
+  display: none;
+}
+
+.bt-chip .bt-parts {
+  gap: 2px;
+}
+
+.bt-chip .bt-part-val {
+  font-size: calc(clamp(10px, 16cqmin, 13px) * var(--ts, 1));
+}
+
+.bt-chip .bt-part-lbl {
+  font-size: 0;
+}
+
+.bt-chip .bt-part-lbl::after {
+  content: attr(data-short);
+  font-size: 9px;
+}

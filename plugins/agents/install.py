@@ -22,7 +22,7 @@ from dashhub.xdg import clean_env
 LOCALES = Path(__file__).parent / "locales"
 BRIDGES = Path(__file__).parent / "bridges"
 SCRIPT = "approval_hook.py"
-AGENTS = ("claude", "codex", "copilot", "gemini", "cursor", "muse", "antigravity", "opencode", "amp", "hermes",
+AGENTS = ("claude", "codex", "copilot", "gemini", "cursor", "muse", "antigravity", "opencode", "kilo", "amp", "hermes",
           "grok", "qwen", "workbuddy", "zcode", "kiro", "kimi", "vibe", "cline", "commandcode", "droid", "auggie", "pi")
 LOCK = Lock()
 CLAUDE_EVENTS = (
@@ -47,7 +47,7 @@ COPILOT_EVENTS = {"sessionStart": "SessionStart", "userPromptSubmitted": "UserPr
 MUSE_EVENTS = ("SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop", "SessionEnd")
 MATCHER = {"gemini", "muse"}
 FLAT = {"cursor"}
-FILES = {"copilot", "opencode", "amp", "hermes", "grok", "kiro", "cline", "pi"}
+FILES = {"copilot", "opencode", "kilo", "amp", "hermes", "grok", "kiro", "cline", "pi"}
 TOML = {"kimi", "vibe"}
 KEY = "dashhub"
 ANTIGRAVITY_WAIT = 60
@@ -89,6 +89,7 @@ def config_path(agent):
         "muse": home / ".config" / "muse" / "settings.json",
         "antigravity": home / ".gemini" / "config" / "hooks.json",
         "opencode": home / ".config" / "opencode" / "plugins" / "dashhub.js",
+        "kilo": home / ".config" / "kilo" / "plugins" / "dashhub.js",
         "amp": home / ".config" / "amp" / "plugins" / "dashhub.ts",
         "hermes": home / ".hermes" / "plugins" / "dashhub" / "__init__.py",
         "grok": grok / "hooks" / "dashhub.json",
@@ -114,7 +115,7 @@ def cline_folders():
     return folders
 
 
-HOMES = {"copilot": ".copilot", "antigravity": ".gemini/antigravity", "opencode": ".config/opencode", "amp": ".config/amp",
+HOMES = {"copilot": ".copilot", "antigravity": ".gemini/antigravity", "opencode": ".config/opencode", "kilo": ".config/kilo", "amp": ".config/amp",
          "hermes": ".hermes", "grok": ".grok", "kiro": ".kiro", "zcode": ".zcode", "cline": "Documents/Cline", "pi": ".pi"}
 
 
@@ -327,7 +328,7 @@ def desired_files(agent, port):
             return {**entry, "timeoutSec": 55 if name == "PermissionRequest" else 10}
         hooks = {event: [handler(event, name)] for event, name in COPILOT_EVENTS.items()}
         return {path: json.dumps({"version": 1, "hooks": hooks}, indent=2, ensure_ascii=False) + "\n"}
-    source = {"opencode": "opencode.js", "amp": "amp.ts", "hermes": "hermes.py", "pi": "pi.ts"}[agent]
+    source = {"opencode": "opencode.js", "kilo": "opencode.js", "amp": "amp.ts", "hermes": "hermes.py", "pi": "pi.ts"}[agent]
     files = {path: (BRIDGES / source).read_text("utf-8").replace("{RELAY}", json.dumps(relay(port, agent)))}
     if agent == "hermes":
         files[path.with_name("plugin.yaml")] = 'name: dashhub\nversion: "1.0"\ndescription: Sends Hermes sessions to DashHub\n'
@@ -797,15 +798,50 @@ def wsl_change(distro, port, remove=False, run=subprocess.run):
     return errors
 
 
+def antigravity_mcp_path():
+    return Path.home() / ".gemini" / "config" / "mcp_config.json"
+
+
+def antigravity_mcp_entry(port=None):
+    script = Path(__file__).with_name("mcp_ask.py").resolve().as_posix()
+    args = ["-I", script, "--agent", "antigravity"]
+    if port:
+        args += ["--port", str(port)]
+    return {"command": Path(sys.executable).resolve().as_posix(), "args": args}
+
+
+def change_antigravity_mcp(port=None, remove=False, path=None):
+    target = Path(path) if path else antigravity_mcp_path()
+    settings = read_settings(target)
+    servers = settings.get("mcpServers")
+    if servers is None:
+        servers = {}
+    if not isinstance(servers, dict):
+        raise ValueError("mcpServers must be an object")
+    servers = servers.copy()
+    if remove:
+        servers.pop("dashhub-ask", None)
+    else:
+        servers["dashhub-ask"] = antigravity_mcp_entry(port)
+    settings["mcpServers"] = servers
+    save(target, settings)
+    return target
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--agent", choices=(*AGENTS, "all"), default="all")
     parser.add_argument("--remove", action="store_true")
     parser.add_argument("--statusline", action="store_true", default=None)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--antigravity-mcp", action="store_true", help="Install or remove dashhub-ask MCP server in ~/.gemini/config/mcp_config.json")
     args = parser.parse_args()
     local = paths.raw_settings()
     i18n.set_language(local["language"])
+    if args.antigravity_mcp:
+        path = change_antigravity_mcp(remove=args.remove)
+        print(json.dumps({"antigravity_mcp": str(path), "removed": args.remove}, ensure_ascii=False, indent=2))
+        sys.exit(0)
     agents = AGENTS if args.agent == "all" else (args.agent,)
     errors = change_hooks(agents, local["port"], remove=args.remove, statusline=args.statusline, dry_run=args.dry_run)
     print(json.dumps({"hooks": hook_status(local["port"]), "errors": errors}, ensure_ascii=False, indent=2))

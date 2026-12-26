@@ -24,7 +24,7 @@ assert focus.xprop_pid("_NET_WM_PID(CARDINAL) = 48213") == 48213 and focus.xprop
 tree = ('{"focused": false, "nodes": [{"type": "workspace", "focused": false, "nodes": [{"pid": 11, "focused": false},'
         ' {"nodes": [{"pid": 22, "focused": true, "name": "private", "fullscreen_mode": 1}]}], "floating_nodes": [{"pid": 33, "focused": false}]}]}')
 assert focus.sway_window(tree)["pid"] == 22 and focus.sway_window("oops") == {}
-assert focus.lsappinfo_pid('"pid"=612') == 612 and focus.lsappinfo_pid('"pid" = 7') == 7 and focus.lsappinfo_pid("") == 0
+assert focus.lsappinfo_pid('"pid"=612') == 612 and focus.lsappinfo_pid('"pid" = 7') == 7 and focus.lsappinfo_pid("    pid = 47781 !cgsConnection") == 47781 and focus.lsappinfo_pid("") == 0
 assert focus.app_name(r"C:\program files\OBS\obs64.EXE") == "obs64"
 assert focus.app_name("/Applications/Visual Studio Code.app") == "visual studio code"
 assert focus.bundle_name("/Applications/Visual Studio Code.app/Contents/MacOS/Electron") == "Visual Studio Code"

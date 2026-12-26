@@ -12,5 +12,8 @@
   "battery.disconnected": "切断中、",
   "battery.level": "{level}%",
   "battery.no_wireless_devices": "ワイヤレスデバイスなし",
-  "battery.connected_mice_headsets_and_controllers_show": "接続中のマウス、ヘッドセット、コントローラーが充電残量とともにここに表示されます。"
+  "battery.connected_mice_headsets_and_controllers_show": "接続中のマウス、ヘッドセット、コントローラーが充電残量とともにここに表示されます。",
+  "battery.left": "左",
+  "battery.right": "右",
+  "battery.case": "ケース"
 }

@@ -12,5 +12,8 @@
   "battery.disconnected": "已断开，",
   "battery.level": "{level}%",
   "battery.no_wireless_devices": "没有无线设备",
-  "battery.connected_mice_headsets_and_controllers_show": "已连接的鼠标、耳机和手柄会和电量一起显示在这里。"
+  "battery.connected_mice_headsets_and_controllers_show": "已连接的鼠标、耳机和手柄会和电量一起显示在这里。",
+  "battery.left": "左耳",
+  "battery.right": "右耳",
+  "battery.case": "充电盒"
 }

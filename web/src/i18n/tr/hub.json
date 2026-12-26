@@ -434,5 +434,9 @@
 	"hub.read_r_write_w_mb_s": "Okuma {r} · yazma {w} MB/sn",
 	"hub.n_mb_s": "{n} MB/sn",
 	"hub.battery_of_this_pc": "Bu bilgisayarın pili",
-	"hub.n_plugged_in": "%{n}, prize takılı"
+	"hub.n_plugged_in": "%{n}, prize takılı",
+	"hub.dismiss_priority": "Dismiss for now",
+	"hub.dynamic_priority": "Dynamic priority mode",
+	"hub.dynamic_priority_off": "Dynamic priority mode off",
+	"hub.dynamic_priority_on": "Dynamic priority mode on"
 }

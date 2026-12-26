@@ -2675,3 +2675,123 @@
   max-height: none;
   cursor: zoom-out;
 }
+
+.aq {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px 10px;
+}
+
+.aq-head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text);
+  font-size: calc(15px * var(--ts, 1));
+  font-weight: 500;
+}
+
+.aq-head svg {
+  flex: none;
+  color: var(--accent-hi, var(--text-2));
+}
+
+.aq-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aq-count {
+  margin-left: auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  color: var(--accent-hi, var(--text));
+  font-size: calc(12px * var(--ts, 1));
+  font-variant-numeric: tabular-nums;
+}
+
+.aq-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  touch-action: pan-y;
+}
+
+.aq-list::-webkit-scrollbar {
+  display: none;
+}
+
+.aq-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--raise, rgba(255, 255, 255, 0.03));
+  text-align: left;
+}
+
+.aq-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: calc(12px * var(--ts, 1));
+  color: var(--text-2);
+}
+
+.aq-app {
+  color: var(--accent-hi, var(--text));
+  font-weight: 600;
+}
+
+.aq-proj {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.aq-wait {
+  cursor: pointer;
+  color: var(--text);
+  font: inherit;
+}
+
+.aq-q {
+  margin: 0;
+  font-size: calc(14px * var(--ts, 1));
+  line-height: 1.4;
+}
+
+.aq-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.aq-chip {
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-2);
+  font-size: calc(12px * var(--ts, 1));
+}
+
+.aq-empty {
+  position: relative;
+  flex: 1;
+  min-height: 80px;
+}

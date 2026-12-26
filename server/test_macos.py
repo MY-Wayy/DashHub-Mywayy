@@ -413,7 +413,8 @@ def test_bluetooth_profiler():
         {"Broken": {"device_batteryLevelMain": "120%"}}, "junk"],
         "device_not_connected": [{"Old Buds": {"device_batteryLevelMain": "5%"}}]}]}
     found = machardware.profiler_batteries(data)
-    assert found == [{"name": "Alex's AirPods Pro", "level": 75, "charging": False, "source": "Bluetooth", "kind": "headphones"},
+    assert found == [{"name": "Alex's AirPods Pro", "level": 75, "charging": False, "source": "Bluetooth",
+                      "parts": {"left": 80, "right": 75, "case": 10}, "kind": "headphones"},
                      {"name": "MX Master 3", "level": 55, "charging": False, "source": "Bluetooth"}], found
     assert "AA:BB" not in str(found)
     assert machardware.profiler_batteries({}) == [] and machardware.profiler_batteries(None) == []

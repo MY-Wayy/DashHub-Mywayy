@@ -20,6 +20,8 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
+from dashhub.xdg import clean_env
+
 from .accounts import Later, Stale, tls
 
 GROK = "https://cli-chat-proxy.grok.com/v1/billing?format=credits"
@@ -681,18 +683,61 @@ LEFT_KEYS = ("remaining_fraction", "remainingFraction")
 LEFT_PCT = ("remaining_percent", "remainingPercent", "percent_remaining", "percentRemaining")
 USED_PCT = ("used_percent", "usedPercent", "percent_used", "percentUsed")
 LABEL_KEYS = ("displayName", "display_name", "label", "name", "model", "group", "bucketId", "bucket_id")
+GROUP_KEYS = ("displayName", "display_name", "label", "name")
+BUCKET_ID_KEYS = ("id", "bucketId", "bucket_id")
 RESET_KEYS = ("reset_time", "resetTime", "resets_at", "resetsAt", "reset_at")
+ANTIGRAVITY_WINDOWS = {
+    "5h": (5 * 3600, "5h"), "5_h": (5 * 3600, "5h"), "five_hour": (5 * 3600, "5h"), "five-hour": (5 * 3600, "5h"),
+    "weekly": (7 * DAY, "7d"), "week": (7 * DAY, "7d"), "7d": (7 * DAY, "7d"), "7_d": (7 * DAY, "7d"),
+    "seven_day": (7 * DAY, "7d"), "seven-day": (7 * DAY, "7d"),
+    "daily": (DAY, "24h"), "day": (DAY, "24h"), "24h": (DAY, "24h"), "1d": (DAY, "24h"),
+    "monthly": (30 * DAY, "30d"), "month": (30 * DAY, "30d"), "30d": (30 * DAY, "30d"),
+}
+
+
+def _antigravity_span(node):
+    raw = node.get("window")
+    if isinstance(raw, str) and raw.strip():
+        norm = raw.strip().lower()
+        if norm in ANTIGRAVITY_WINDOWS:
+            return ANTIGRAVITY_WINDOWS[norm]
+        match = re.fullmatch(r"(\d+)\s*(h|hr|hrs|hour|hours|d|day|days|m|min|mins|minute|minutes)", norm)
+        if match:
+            n, unit = int(match.group(1)), match.group(2)[0]
+            if n > 0:
+                unit_sec = {"h": 3600, "d": DAY, "m": 60}[unit]
+                return n * unit_sec, f"{n}{unit}"
+    seconds = _number(node.get("window_seconds")) or _number(node.get("windowSeconds"))
+    if seconds and seconds > 0:
+        return int(seconds), None
+    minutes = _number(node.get("window_minutes")) or _number(node.get("windowMinutes"))
+    if minutes and minutes > 0:
+        return int(minutes * 60), None
+    return None, None
+
+
+def _antigravity_label(group, raw_label, short_win):
+    if group:
+        if short_win:
+            if raw_label and group.lower() in raw_label.lower() and short_win.lower() in raw_label.lower():
+                return raw_label[:40]
+            return f"{group} · {short_win}"[:40]
+        if raw_label and group.lower() in raw_label.lower():
+            return raw_label[:40]
+        return f"{group} · {raw_label}"[:40] if raw_label else group[:40]
+    return (raw_label or short_win or "")[:40] or None
 
 
 def antigravity_parse(body, now):
-    windows = {}
+    entries = []
+    group_order = {}
 
-    def visit(node, depth):
-        if depth > 6 or len(windows) >= 8:
+    def visit(node, depth, group=None):
+        if depth > 6 or len(entries) >= 8:
             return
         if isinstance(node, list):
             for item in node:
-                visit(item, depth + 1)
+                visit(item, depth + 1, group)
             return
         if not isinstance(node, dict):
             return
@@ -702,22 +747,74 @@ def antigravity_parse(body, now):
         if pct is None:
             left = next((_number(node[k]) for k in LEFT_PCT if _number(node.get(k)) is not None), None)
             pct = 100 - left if left is not None else next((_number(node[k]) for k in USED_PCT if _number(node.get(k)) is not None), None)
-        label = next((node[k] for k in LABEL_KEYS if isinstance(node.get(k), str) and node[k].strip()), None)
+        raw_label = next((node[k].strip() for k in LABEL_KEYS if isinstance(node.get(k), str) and node[k].strip()), None)
+        span, short_win = _antigravity_span(node)
+        label = _antigravity_label(group, raw_label, short_win)
         if pct is not None and label:
             reset = next((node[k] for k in RESET_KEYS if node.get(k)), None)
             seconds = _number(node.get("reset_in_seconds"))
             resets_at = _epoch(reset) if reset else int(now + seconds) if seconds else None
-            windows[_slug(label)] = {**_window(pct, resets_at, None), "label": label.strip()[:40]}
+            bucket_id = next((node[k].strip() for k in BUCKET_ID_KEYS if isinstance(node.get(k), str) and node[k].strip()), None)
+            key = _slug(bucket_id) if bucket_id else _slug(label)
+            g_idx = group_order.setdefault(group or "", len(group_order))
+            entries.append((g_idx, span if span is not None else float("inf"), len(entries), key,
+                            {**_window(pct, resets_at, span), "label": label}))
             return
+        next_group = group
+        if isinstance(node.get("buckets"), list):
+            found_group = next((node[k].strip() for k in GROUP_KEYS if isinstance(node.get(k), str) and node[k].strip()), None)
+            if found_group:
+                next_group = found_group
         for value in node.values():
-            visit(value, depth + 1)
+            visit(value, depth + 1, next_group)
 
     visit(body, 0)
+    windows = {}
+    for _, _, _, base_key, item in sorted(entries, key=lambda e: (e[0], e[1], e[2])):
+        key = base_key
+        n = 2
+        while key in windows:
+            key = f"{base_key[:37]}_{n}"
+            n += 1
+        windows[key] = item
     return {"name": "Antigravity", "plan": None, "windows": windows} if windows else None
 
 
+def antigravity_path():
+    found = shutil.which("agy", path=clean_env().get("PATH")) if sys.platform == "darwin" else shutil.which("agy")
+    if found:
+        return found
+    home = Path.home()
+    if sys.platform == "win32":
+        local = Path(os.environ.get("LOCALAPPDATA") or home / "AppData" / "Local")
+        appdata = Path(os.environ.get("APPDATA") or home / "AppData" / "Roaming")
+        candidates = [
+            home / ".gemini" / "bin" / "agy.exe",
+            home / ".gemini" / "bin" / "agy.cmd",
+            home / ".gemini" / "antigravity" / "bin" / "agy.exe",
+            home / ".gemini" / "antigravity" / "bin" / "agy.cmd",
+            local / "Programs" / "Antigravity" / "bin" / "agy.cmd",
+            local / "Programs" / "Antigravity" / "bin" / "agy.exe",
+            local / "Antigravity" / "bin" / "agy.cmd",
+            local / "Antigravity" / "bin" / "agy.exe",
+            appdata / "npm" / "agy.cmd",
+        ]
+        return next((str(p) for p in candidates if p.is_file()), None)
+    candidates = [
+        home / ".gemini" / "bin" / "agy",
+        home / ".gemini" / "antigravity" / "bin" / "agy",
+        home / ".antigravity" / "bin" / "agy",
+        home / ".local" / "bin" / "agy",
+        Path("/opt/homebrew/bin/agy"),
+        Path("/usr/local/bin/agy"),
+    ]
+    if sys.platform == "darwin":
+        candidates.append(Path("/Applications/Antigravity.app/Contents/Resources/app/bin/agy"))
+    return next((str(p) for p in candidates if p.is_file() and os.access(p, os.X_OK)), None)
+
+
 def antigravity(now, get=None, run=None):
-    path = shutil.which("agy")
+    path = antigravity_path()
     if not path:
         return None
     text, code = (run or codexbar_run)(path, "usage", "--json")
@@ -731,7 +828,7 @@ def antigravity(now, get=None, run=None):
 
 READERS = {"grok": grok, "vibe": vibe, "zai": zai, "ollama": ollama, "copilot": copilot, "kimi": kimi, "minimax": minimax,
            "opencodego": opencodego, "cline": cline, "kiro": kiro, "antigravity": antigravity}
-EVERY = {"antigravity": 900, "copilot": 600, "kiro": 600}
+EVERY = {"antigravity": 300, "copilot": 600, "kiro": 600}
 
 
 CODEXBAR_NAMES = {
@@ -752,7 +849,7 @@ def codexbar_path():
 
 def codexbar_run(path, *args):
     flags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
-    done = subprocess.run([path, *args], capture_output=True, timeout=CODEXBAR_WAIT, creationflags=flags, stdin=subprocess.DEVNULL)
+    done = subprocess.run([path, *args], capture_output=True, timeout=CODEXBAR_WAIT, creationflags=flags, stdin=subprocess.DEVNULL, env=clean_env())
     return done.stdout.decode("utf-8", "replace"), done.returncode
 
 

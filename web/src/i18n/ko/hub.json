@@ -434,5 +434,9 @@
 	"hub.read_r_write_w_mb_s": "읽기 {r} · 쓰기 {w} MB/s",
 	"hub.n_mb_s": "{n} MB/s",
 	"hub.battery_of_this_pc": "이 PC의 배터리",
-	"hub.n_plugged_in": "{n}%, 전원 연결됨"
+	"hub.n_plugged_in": "{n}%, 전원 연결됨",
+	"hub.dismiss_priority": "잠시 닫기",
+	"hub.dynamic_priority": "유동 우선순위 모드",
+	"hub.dynamic_priority_off": "유동 우선순위 모드 꺼짐",
+	"hub.dynamic_priority_on": "유동 우선순위 모드 켜짐"
 }

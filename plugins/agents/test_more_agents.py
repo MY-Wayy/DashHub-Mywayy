@@ -178,6 +178,32 @@ assert kiro["plan"] == "KIRO PRO" and kiro["windows"]["month"]["pct"] == 25
 agy = quotas.antigravity_parse({"groups": [{"displayName": "Gemini", "buckets": [
     {"displayName": "Gemini Pro", "remaining": {"remainingFraction": 0.75}, "resetTime": "2027-01-01T00:00:00Z"}]}]}, now)
 assert list(agy["windows"].values())[0]["pct"] == 25 and list(agy["windows"].values())[0]["label"] == "Gemini Pro"
+agy_cli = quotas.antigravity_parse({"command": {"name": "usage", "data": {"groups": [
+    {"name": "Gemini Models", "buckets": [
+        {"id": "gemini-weekly", "name": "Weekly Limit Remaining", "window": "weekly", "remaining_fraction": 0.92, "reset_time": "2027-01-01T00:00:00Z"},
+        {"id": "gemini-5h", "name": "Five Hour Limit Remaining", "window": "5h", "remaining_fraction": 0.9, "reset_time": "2027-01-01T00:00:00Z"},
+    ]},
+    {"name": "Claude and GPT models", "buckets": [
+        {"id": "3p-weekly", "name": "Weekly Limit Remaining", "window": "weekly", "remaining_fraction": 1},
+        {"id": "3p-5h", "name": "Five Hour Limit Remaining", "window": "5h", "remaining_fraction": 0.8},
+    ]},
+]}}}, now)
+assert list(agy_cli["windows"]) == ["gemini_5h", "gemini_weekly", "3p_5h", "3p_weekly"], agy_cli["windows"]
+assert agy_cli["windows"]["gemini_5h"]["pct"] == 10.0 and agy_cli["windows"]["gemini_5h"]["span"] == 18000
+assert agy_cli["windows"]["gemini_5h"]["label"] == "Gemini Models · 5h"
+assert agy_cli["windows"]["gemini_weekly"]["pct"] == 8.0 and agy_cli["windows"]["gemini_weekly"]["span"] == 7 * 86400
+assert agy_cli["windows"]["3p_5h"]["pct"] == 20.0 and agy_cli["windows"]["3p_5h"]["label"] == "Claude and GPT models · 5h"
+agy_bin = H / ".gemini" / "bin" / ("agy.exe" if sys.platform == "win32" else "agy")
+agy_bin.parent.mkdir(parents=True, exist_ok=True)
+agy_bin.write_text("#!/bin/sh\n", "utf-8")
+if sys.platform != "win32":
+    agy_bin.chmod(0o755)
+old_which = quotas.shutil.which
+try:
+    quotas.shutil.which = lambda *a, **k: None
+    assert quotas.antigravity_path() == str(agy_bin)
+finally:
+    quotas.shutil.which = old_which
 for reader in ("kimi", "minimax", "opencodego", "cline", "kiro"):
     assert quotas.READERS[reader](now, get=lambda *_: (_ for _ in ()).throw(AssertionError(reader))) is None, reader
 os.environ["XDG_CONFIG_HOME"] = str(H / ".config")
@@ -305,6 +331,15 @@ async def main():
         reply = await plugin._approval(Request({}), "antigravity", {"hook_event_name": "PermissionRequest", "session_id": "a1",
                                                                      "tool_name": "run_command", "tool_input": {}})
         assert reply.body == b"{}" and plugin.sessions[("antigravity", "a1")]["status"] == "working"
+
+        plugin.providers["antigravity"] = {**agy_cli, "at": int(time.time())}
+        plugin.claude_usage = {"five_hour": {"pct": 30, "resets_at": int(time.time()) + 3600}}
+        plugin._emit()
+        assert set(host.state["agents"]["providers"]["antigravity"]["windows"]) == {"gemini_5h", "gemini_weekly", "3p_5h", "3p_weekly"}
+        only_agy = plugin.stream_deck({"type": "agents.usage", "only": "antigravity"}, 2, 2)
+        assert len(only_agy["faces"]) == 4 and all("Antigravity" in f["foot"] for f in only_agy["faces"])
+        only_claude = plugin.stream_deck({"type": "agents.usage", "only": "claude"}, 2, 2)
+        assert len(only_claude["faces"]) == 1 and "Claude" in only_claude["faces"][0]["foot"]
     finally:
         await plugin.stop()
 

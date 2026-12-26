@@ -434,5 +434,9 @@
 	"hub.read_r_write_w_mb_s": "読み込み {r} · 書き込み {w} MB/s",
 	"hub.n_mb_s": "{n} MB/s",
 	"hub.battery_of_this_pc": "この PC のバッテリー",
-	"hub.n_plugged_in": "{n}%、電源接続中"
+	"hub.n_plugged_in": "{n}%、電源接続中",
+	"hub.dismiss_priority": "一時的に閉じる",
+	"hub.dynamic_priority": "動的優先モード",
+	"hub.dynamic_priority_off": "動的優先モード オフ",
+	"hub.dynamic_priority_on": "動的優先モード オン"
 }

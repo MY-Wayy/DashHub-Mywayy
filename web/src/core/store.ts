@@ -275,6 +275,31 @@ if (typeof localStorage !== "undefined")
 		const { active, manual, locked, follow } = profileChoice.value;
 		localStorage.setItem(CHOICE_KEY, JSON.stringify({ version: 2, active, manual, locked, follow }));
 	});
+const NAV_HIDE_KEY = "dashhub.hideNav";
+export const navHidden = signal<boolean>(
+	typeof localStorage === "undefined" ? false : localStorage.getItem(NAV_HIDE_KEY) === "1"
+);
+export function setNavHidden(hidden: boolean) {
+	navHidden.value = hidden;
+	if (typeof localStorage !== "undefined") localStorage.setItem(NAV_HIDE_KEY, hidden ? "1" : "0");
+}
+
+const PRIO_KEY = "dashhub.dynamicPriority";
+export const dynamicPriority = signal<boolean>(
+	typeof localStorage === "undefined" ? true : localStorage.getItem(PRIO_KEY) !== "0"
+);
+export const dismissedPriority = signal<Record<string, string>>({});
+export function dismissPriority(key: string, sig: string) {
+	dismissedPriority.value = { ...dismissedPriority.value, [key]: sig };
+}
+export function toggleDynamicPriority() {
+	const next = !dynamicPriority.value;
+	dynamicPriority.value = next;
+	if (typeof localStorage !== "undefined") localStorage.setItem(PRIO_KEY, next ? "1" : "0");
+	if (next) dismissedPriority.value = {};
+	return next;
+}
+
 export const effectiveProfile = computed(() => {
 	const forced = pinnedProfile ? undefined : screenShow("profile")[0];
 	const choice = forced ? { active: forced, manual: true, locked: true, follow: false } : profileChoice.value;

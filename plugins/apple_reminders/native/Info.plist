@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleIdentifier</key>
+  <string>com.dashhub.reminders-helper</string>
+  <key>CFBundleName</key>
+  <string>DashHub Reminders</string>
+  <key>NSRemindersFullAccessUsageDescription</key>
+  <string>DashHub reads and completes your Apple Reminders.</string>
+  <key>NSRemindersUsageDescription</key>
+  <string>DashHub reads and completes your Apple Reminders.</string>
+</dict>
+</plist>

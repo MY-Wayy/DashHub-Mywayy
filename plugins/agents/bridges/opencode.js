@@ -51,12 +51,33 @@ const calls = new Map();
 const parents = new Map();
 const asked = new Set();
 
-export const DashHubPlugin = async ({ directory = "", serverUrl } = {}) => {
+function authHeader() {
+  const kiloPw = process.env.KILO_SERVER_PASSWORD;
+  if (kiloPw) {
+    const user = process.env.KILO_SERVER_USERNAME || "kilo";
+    return `Basic ${Buffer.from(`${user}:${kiloPw}`).toString("base64")}`;
+  }
+  const ocPw = process.env.OPENCODE_SERVER_PASSWORD;
+  if (ocPw) {
+    const user = process.env.OPENCODE_SERVER_USERNAME || "opencode";
+    return `Basic ${Buffer.from(`${user}:${ocPw}`).toString("base64")}`;
+  }
+  return "";
+}
+
+export const DashHubPlugin = async ({ directory = "", serverUrl, client } = {}) => {
   const base = serverUrl ? String(serverUrl).replace(/\/$/, "") : "";
+  const qdir = directory ? `?directory=${encodeURIComponent(directory)}` : "";
+  const authHeaders = () => {
+    const auth = authHeader();
+    return auth ? { Authorization: auth } : {};
+  };
   const post = async (paths, body) => {
+    if (!base) return false;
+    const hdrs = { "Content-Type": "application/json", ...authHeaders() };
     for (const path of paths) {
       try {
-        const r = await fetch(base + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const r = await fetch(base + path, { method: "POST", headers: hdrs, body: JSON.stringify(body) });
         if (r.ok) return true;
       } catch {}
     }
@@ -69,20 +90,29 @@ export const DashHubPlugin = async ({ directory = "", serverUrl } = {}) => {
   const tool = (input, extra = {}) => ({ ...who(input?.sessionID), cwd: directory, tool_name: String(input?.tool || ""), ...extra });
 
   async function permission(p) {
-    // Older versions also call the permission.ask hook for the same request: give it the first turn.
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    if (!p?.id || asked.has(p.id) || !base) return;
+    // When both hooks exist, give a short tick for legacy-only permission.ask (no base/client) to claim the turn.
+    await new Promise((resolve) => setTimeout(resolve, base || client ? 50 : 500));
+    if (!p?.id || asked.has(p.id) || (!base && !client)) return;
     asked.add(p.id);
     const out = await ask({ hook_event_name: "PermissionRequest", ...who(p.sessionID), cwd: directory,
       tool_name: String(p.permission || p.type || ""), tool_input: { ...(p.metadata ?? {}), patterns: p.patterns } }, PERMISSION_WAIT);
     const said = decision(out);
     if (said === "ask") return;
     const reply = said === "allow" ? (answer(out)?.remember === "session" ? "always" : "once") : "reject";
-    await post([`/permission/${p.id}/reply`, `/api/session/${p.sessionID}/permission/${p.id}/reply`], { reply, decision: reply });
+    if (client?.permission?.reply) {
+      try {
+        await client.permission.reply({ requestID: p.id, reply, directory }, { throwOnError: true });
+        return;
+      } catch {}
+    }
+    await post(
+      [`/permission/${p.id}/reply${qdir}`, `/permission/${p.id}/reply`, `/api/session/${p.sessionID}/permission/${p.id}/reply`],
+      { reply, decision: reply },
+    );
   }
 
   async function question(q) {
-    if (!q?.id || asked.has(q.id) || !base) return;
+    if (!q?.id || asked.has(q.id) || (!base && !client)) return;
     asked.add(q.id);
     const questions = (q.questions ?? []).map((x) => ({
       question: String(x.question ?? ""), header: String(x.header ?? ""), multiSelect: Boolean(x.multiple),
@@ -92,16 +122,44 @@ export const DashHubPlugin = async ({ directory = "", serverUrl } = {}) => {
       tool_name: "AskUserQuestion", tool_input: { questions } }, QUESTION_WAIT);
     const said = answer(out);
     if (said?.behavior === "allow" && Array.isArray(said.lists)) {
-      await post([`/question/${q.id}/reply`, `/api/session/${q.sessionID}/form/${q.id}/reply`], { answers: said.lists });
+      if (client?.question?.reply) {
+        try {
+          await client.question.reply({ requestID: q.id, answers: said.lists, directory }, { throwOnError: true });
+          return;
+        } catch {}
+      }
+      await post(
+        [
+          `/question/${q.id}/reply${qdir}`,
+          `/question/${q.id}/reply`,
+          `/api/session/${q.sessionID}/question/${q.id}/reply`,
+          `/api/session/${q.sessionID}/form/${q.id}/reply`,
+        ],
+        { answers: said.lists },
+      );
     } else if (said?.behavior === "deny") {
-      await post([`/question/${q.id}/reject`, `/api/session/${q.sessionID}/form/${q.id}/reject`], {});
+      if (client?.question?.reject) {
+        try {
+          await client.question.reject({ requestID: q.id, directory }, { throwOnError: true });
+          return;
+        } catch {}
+      }
+      await post(
+        [
+          `/question/${q.id}/reject${qdir}`,
+          `/question/${q.id}/reject`,
+          `/api/session/${q.sessionID}/question/${q.id}/reject`,
+          `/api/session/${q.sessionID}/form/${q.id}/reject`,
+        ],
+        {},
+      );
     }
   }
 
   async function diff(sessionID) {
     if (!base || !sessionID) return;
     try {
-      const r = await fetch(`${base}/session/${sessionID}/diff`);
+      const r = await fetch(`${base}/session/${sessionID}/diff${qdir}`, { headers: authHeaders() });
       const list = r.ok ? await r.json() : [];
       const files = (Array.isArray(list) ? list : []).map((d) => ({
         file: String(d.file ?? d.path ?? ""), additions: d.additions, deletions: d.deletions,
@@ -160,6 +218,9 @@ export const DashHubPlugin = async ({ directory = "", serverUrl } = {}) => {
       run({ hook_event_name: "PreCompact", ...who(input?.sessionID), cwd: directory, trigger: "auto" });
     },
     "permission.ask": async (permission, output) => {
+      // When HTTP/SDK reply is available, let the non-blocking permission.asked event mirror to DashHub
+      // so the IDE/TUI still opens its own prompt immediately at the same time.
+      if (base || client) return;
       if (permission?.id) asked.add(permission.id);
       const out = await ask({ hook_event_name: "PermissionRequest", ...who(permission?.sessionID), cwd: directory,
         tool_name: String(permission?.type || permission?.permission || ""), tool_input: permission?.metadata ?? {} }, PERMISSION_WAIT);

@@ -12,5 +12,8 @@
   "battery.disconnected": "rozłączone,",
   "battery.level": "{level}%",
   "battery.no_wireless_devices": "Brak urządzeń bezprzewodowych",
-  "battery.connected_mice_headsets_and_controllers_show": "Połączone myszy, słuchawki i kontrolery pojawiają się tu z poziomem naładowania."
+  "battery.connected_mice_headsets_and_controllers_show": "Połączone myszy, słuchawki i kontrolery pojawiają się tu z poziomem naładowania.",
+  "battery.left": "Left",
+  "battery.right": "Right",
+  "battery.case": "Case"
 }

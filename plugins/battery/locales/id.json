@@ -12,5 +12,8 @@
   "battery.disconnected": "terputus, ",
   "battery.level": "{level}%",
   "battery.no_wireless_devices": "Tidak ada perangkat nirkabel",
-  "battery.connected_mice_headsets_and_controllers_show": "Mouse, headset, dan kontroler yang terhubung muncul di sini beserta dayanya."
+  "battery.connected_mice_headsets_and_controllers_show": "Mouse, headset, dan kontroler yang terhubung muncul di sini beserta dayanya.",
+  "battery.left": "Left",
+  "battery.right": "Right",
+  "battery.case": "Case"
 }

@@ -12,5 +12,8 @@
   "battery.disconnected": "frakoblet, ",
   "battery.level": "{level} %",
   "battery.no_wireless_devices": "Ingen trådløse enheter",
-  "battery.connected_mice_headsets_and_controllers_show": "Tilkoblede mus, hodesett og kontroller dukker opp her med lading."
+  "battery.connected_mice_headsets_and_controllers_show": "Tilkoblede mus, hodesett og kontroller dukker opp her med lading.",
+  "battery.left": "Left",
+  "battery.right": "Right",
+  "battery.case": "Case"
 }

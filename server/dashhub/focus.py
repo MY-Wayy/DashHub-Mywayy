@@ -142,7 +142,7 @@ def sway_window(text):
 
 
 def lsappinfo_pid(text):
-    m = re.search(r'"pid"\s*=\s*(\d+)', text or "")
+    m = re.search(r'"?pid"?\s*=\s*(\d+)', text or "")
     return int(m.group(1)) if m else 0
 
 

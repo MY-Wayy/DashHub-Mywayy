@@ -434,5 +434,9 @@
 	"hub.read_r_write_w_mb_s": "Lezen {r} · schrijven {w} MB/s",
 	"hub.n_mb_s": "{n} MB/s",
 	"hub.battery_of_this_pc": "Accu van deze pc",
-	"hub.n_plugged_in": "{n}%, aangesloten"
+	"hub.n_plugged_in": "{n}%, aangesloten",
+	"hub.dismiss_priority": "Dismiss for now",
+	"hub.dynamic_priority": "Dynamic priority mode",
+	"hub.dynamic_priority_off": "Dynamic priority mode off",
+	"hub.dynamic_priority_on": "Dynamic priority mode on"
 }

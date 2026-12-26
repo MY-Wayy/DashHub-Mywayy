@@ -12,5 +12,8 @@
   "battery.disconnected": "getrennt, ",
   "battery.level": "{level} %",
   "battery.no_wireless_devices": "Keine kabellosen Geräte",
-  "battery.connected_mice_headsets_and_controllers_show": "Verbundene Mäuse, Headsets und Controller erscheinen hier mit ihrem Ladestand."
+  "battery.connected_mice_headsets_and_controllers_show": "Verbundene Mäuse, Headsets und Controller erscheinen hier mit ihrem Ladestand.",
+  "battery.left": "Links",
+  "battery.right": "Rechts",
+  "battery.case": "Case"
 }

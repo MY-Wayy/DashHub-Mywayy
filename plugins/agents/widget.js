@@ -12,7 +12,7 @@ const STATUS = {
 const status = (s) => t(STATUS[s.status], { who: NAMES[s.agent] });
 const NAMES = {
   claude: "Claude", codex: "Codex", copilot: "Copilot", gemini: "Gemini", cursor: "Cursor",
-  muse: "Muse", antigravity: "Antigravity", opencode: "OpenCode", amp: "Amp", hermes: "Hermes",
+  muse: "Muse", antigravity: "Antigravity", opencode: "OpenCode", kilo: "Kilo Code", amp: "Amp", hermes: "Hermes",
   grok: "Grok", qwen: "Qwen", workbuddy: "WorkBuddy", zcode: "ZCode", kiro: "Kiro", kimi: "Kimi",
   vibe: "Vibe", cline: "Cline", commandcode: "Command Code", droid: "Droid", auggie: "Auggie", pi: "Pi",
 };
@@ -918,8 +918,11 @@ function fullIn(at, now) {
   return t("agents.runs_out_in_n_d", { n: Math.round(minutes / 1440) });
 }
 
+const matchesOnly = (only, id) => !only || only === "all" || id === only || id.startsWith(`${only}:`);
+
 function Usage({ w = {} }) {
   const a = state.value.agents ?? {};
+  const only = w.only;
   const [now, setNow] = hooks.useState(Date.now());
   hooks.useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 60000);
@@ -927,25 +930,34 @@ function Usage({ w = {} }) {
   }, []);
   const rows = [];
   for (const agent of ["claude", "codex"]) {
+    if (!matchesOnly(only, agent)) continue;
     for (const [key, label] of [["five_hour", t("agents.5_h")], ["seven_day", t("agents.7_d")]]) {
-      const w = a[agent]?.[key];
-      if (w) rows.push({ label: `${NAMES[agent]}, ${label}`, pct: w.pct, note: when(w.resets_at, now), full: fullAt(w), pace: w.pace });
+      const win = a[agent]?.[key];
+      if (win) rows.push({ id: `${agent}:${key}`, label: `${NAMES[agent]}, ${label}`, pct: win.pct, note: when(win.resets_at, now), full: fullAt(win), pace: win.pace });
     }
   }
-  for (const [, x] of windowsOf(a.claude).filter(([, x]) => x.label)) {
-    rows.push({ label: `${NAMES.claude}, ${t("agents.7_d")} ${x.label}`, pct: x.pct, note: when(x.resets_at, now), full: fullAt(x), pace: x.pace });
+  if (matchesOnly(only, "claude")) {
+    for (const [key, x] of windowsOf(a.claude).filter(([, x]) => x.label)) {
+      rows.push({ id: `claude:${key}`, label: `${NAMES.claude}, ${t("agents.7_d")} ${x.label}`, pct: x.pct, note: when(x.resets_at, now), full: fullAt(x), pace: x.pace });
+    }
   }
-  const gemini = windowsOf(a.gemini).sort(([, x], [, y]) => y.pct - x.pct)[0];
-  if (gemini) rows.push({ label: `Gemini, ${gemini[0]}`, pct: gemini[1].pct, note: when(gemini[1].resets_at, now) });
-  for (const p of Object.values(a.providers ?? {})) {
-    const top = windowsOf(p.windows).sort(([, x], [, y]) => y.pct - x.pct)[0];
-    if (top) {
-      const [key, w] = top;
-      rows.push({ label: `${p.name}, ${windowLabel(key, w)}`, pct: Math.round(w.pct), note: w.resets_at ? when(w.resets_at, now) : "", full: fullAt(w), pace: w.pace });
+  if (matchesOnly(only, "gemini")) {
+    const gemini = windowsOf(a.gemini).sort(([, x], [, y]) => y.pct - x.pct)[0];
+    if (gemini) rows.push({ id: `gemini:${gemini[0]}`, label: `Gemini, ${gemini[0]}`, pct: gemini[1].pct, note: when(gemini[1].resets_at, now) });
+  }
+  for (const [id, p] of Object.entries(a.providers ?? {})) {
+    if (!matchesOnly(only, id)) continue;
+    const wins = windowsOf(p.windows);
+    const chosen = id === "antigravity" || only === id ? wins : wins.sort(([, x], [, y]) => y.pct - x.pct).slice(0, 1);
+    for (const [key, win] of chosen) {
+      rows.push({ id: `${id}:${key}`, label: `${p.name}, ${windowLabel(key, win)}`, pct: Math.round(win.pct), note: win.resets_at ? when(win.resets_at, now) : "", full: fullAt(win), pace: win.pace });
     }
   }
   const top = rows.reduce((highest, row) => (!highest || row.pct > highest.pct ? row : highest), null);
-  const stored = [...(a.codex?.resets ?? []).map((c) => ({ ...c, who: "Codex" })), ...(a.claude?.resets ?? []).map((c) => ({ ...c, who: "Claude" }))];
+  const stored = [
+    ...(matchesOnly(only, "codex") ? (a.codex?.resets ?? []).map((c) => ({ ...c, who: "Codex" })) : []),
+    ...(matchesOnly(only, "claude") ? (a.claude?.resets ?? []).map((c) => ({ ...c, who: "Claude" })) : []),
+  ];
   const resets = stored.length;
   const soon = expiring(stored, now)[0];
   const open = () => !editing.value && openSheet(UsageSheet, { w });
@@ -956,7 +968,7 @@ function Usage({ w = {} }) {
         <b data-fit>${top.pct}<small> %</small>${soon && html`<i class="au-alert" />`}</b><span>${top.label}</span>
       </span>` : html`<${Empty} icon="battery" title=${t("agents.usage_not_known_yet")} hint=${t("agents.it_will_show_up_after_your")} />`}
       ${rows.map((r) => html`
-        <div key=${r.label} class=${`au-row${r.pct >= 80 ? " high" : ""}`}>
+        <div key=${r.id} class=${`au-row${r.pct >= 80 ? " high" : ""}`}>
           <span class="au-label">${r.label}</span>
           <span class="au-pct">${r.pct} %</span>
           <${Track} pct=${r.pct} pace=${r.pace} cls="au" />
@@ -1113,17 +1125,20 @@ function Cost({ cost }) {
 
 function UsageSheet({ w }) {
   const a = state.value.agents ?? {};
-  const [reading, setReading] = hooks.useState(true);
+  const only = w?.only;
+  const wantCodex = matchesOnly(only, "codex");
+  const [reading, setReading] = hooks.useState(wantCodex);
   const [failed, setFailed] = hooks.useState(false);
   const [refreshing, setRefreshing] = hooks.useState(false);
   const [now, setNow] = hooks.useState(Date.now());
   hooks.useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 30000);
-    fetch("/p/agents/codex-limits").then((r) => setFailed(!r.ok), () => setFailed(true)).finally(() => setReading(false));
+    if (wantCodex) fetch("/p/agents/codex-limits").then((r) => setFailed(!r.ok), () => setFailed(true)).finally(() => setReading(false));
+    else setReading(false);
     return () => clearInterval(id);
-  }, []);
-  const agents = ["claude", "codex", "gemini"].filter((agent) => windowsOf(a[agent]).length || a[agent]?.resets);
-  const providers = Object.entries(a.providers ?? {});
+  }, [wantCodex]);
+  const agents = ["claude", "codex", "gemini"].filter((agent) => matchesOnly(only, agent) && (windowsOf(a[agent]).length || a[agent]?.resets));
+  const providers = Object.entries(a.providers ?? {}).filter(([id]) => matchesOnly(only, id));
   const refresh = async () => {
     setRefreshing(true);
     try { await run(w, "agents.refresh_usage"); }
@@ -1148,6 +1163,51 @@ function UsageSheet({ w }) {
     </div>`;
 }
 
+function Questions({ w = {} }) {
+  const only = w.only && w.only !== "all" ? w.only : null;
+  const targetApp = only ? NAMES[only] : null;
+  const approvals = state.value.agents_approvals ?? {};
+  const sessions = state.value.agents?.sessions ?? [];
+  const list = Object.values(approvals)
+    .filter((req) => req && (!targetApp || req.app === targetApp))
+    .sort((a, b) => ((a.kind === "question" ? 0 : 1) - (b.kind === "question" ? 0 : 1)) || ((a.since ?? 0) - (b.since ?? 0)));
+  // Also surface waiting sessions that exposed choices (e.g., Codex / Mistral Vibe) if no interactive approval card is open for them.
+  const waiting = sessions.filter((s) => s.status === "waiting" && s.choices?.length && (!only || s.agent === only) && !(s.approvals?.length));
+  const heading = targetApp ? `${targetApp} · ${t("agents.question")}` : t("agents.question");
+  const total = list.length + waiting.length;
+  return html`
+    <div class="aq">
+      <div class="aq-head">
+        <${Icon} name="chat" size=${18} />
+        <span class="aq-title">${heading}</span>
+        ${total > 0 && html`<b class="aq-count">${total}</b>`}
+      </div>
+      ${total ? html`
+        <div class="aq-list" data-noswipe>
+          ${list.map((req) => html`
+            <div key=${req.id} class="aq-card">
+              <div class="aq-meta">
+                <span class="aq-app">${req.app}</span>
+                ${req.project && html`<span class="aq-proj">${req.project}</span>`}
+              </div>
+              <${Approval} id=${req.id} expanded />
+            </div>`)}
+          ${waiting.map((s) => html`
+            <button key=${`${s.agent}:${s.id}`} type="button" class="aq-card aq-wait"
+              onClick=${() => !editing.value && openSession(s.agent, s.id)}>
+              <div class="aq-meta">
+                <span class="aq-app">${NAMES[s.agent] || s.agent}</span>
+                <span class="aq-proj">${s.title || s.project}</span>
+              </div>
+              <p class="aq-q">${s.detail}</p>
+              <div class="aq-choices">${s.choices.map((c) => html`<span key=${c} class="aq-chip">${c}</span>`)}</div>
+            </button>`)}
+        </div>`
+      : html`<div class="aq-empty"><${Empty} icon="chat" title=${heading} hint=${t("agents.no_sessions_running")} /></div>`}
+    </div>`;
+}
+
 registerWidget("agents.sessions", Sessions);
 registerOpener("agents", ({ agent, id }) => openSession(agent, id));
 registerWidget("agents.usage", Usage);
+registerWidget("agents.questions", Questions);

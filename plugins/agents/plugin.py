@@ -40,7 +40,7 @@ CODEX_RECENT_DAYS = 3
 EMIT_GAP = 0.15
 SESSION_ICONS = {"approval": "lock", "waiting": "chat", "error": "alert", "working": "pulse", "done": "check"}
 NAMES = {"claude": "Claude", "codex": "Codex", "copilot": "Copilot", "gemini": "Gemini", "cursor": "Cursor",
-         "muse": "Muse", "antigravity": "Antigravity", "opencode": "OpenCode", "amp": "Amp", "hermes": "Hermes",
+         "muse": "Muse", "antigravity": "Antigravity", "opencode": "OpenCode", "kilo": "Kilo Code", "amp": "Amp", "hermes": "Hermes",
          "grok": "Grok", "qwen": "Qwen", "workbuddy": "WorkBuddy", "zcode": "ZCode", "kiro": "Kiro", "kimi": "Kimi",
          "vibe": "Vibe", "cline": "Cline", "commandcode": "Command Code", "droid": "Droid", "auggie": "Auggie", "pi": "Pi"}
 STOP_ERRORS = {"rate_limit": "agents.stop_rate_limit", "authentication_failed": "agents.stop_sign_in", "oauth_org_not_allowed": "agents.stop_sign_in",
@@ -80,7 +80,7 @@ MAX_WATCHES = 64
 MAX_WATCHED_TEXT = 16_000_000
 FORK_COPY = 5
 # These send the call without waiting for DashHub, so the file may already be changed when it is first read.
-UNWAITED = {"claude", "opencode", "amp", "pi", "hermes"}
+UNWAITED = {"claude", "opencode", "kilo", "amp", "pi", "hermes"}
 CODEX_ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$", re.I)
 CLAUDE_EVENTS = {
     "SessionStart": "idle", "UserPromptSubmit": "working", "PreToolUse": "working", "PostToolUse": "working",
@@ -180,7 +180,7 @@ def what(event):
 
 class Agents(Plugin):
     id = "agents"
-    keywords = ["Claude", "Codex", "Copilot", "Cursor", "Gemini", "Antigravity", "OpenCode", "Grok", "Qwen", "Kiro", "Kimi", "Cline", "Amp", "Droid", "Mistral Vibe", "Auggie", "Hermes", "Muse", "ZCode", "WorkBuddy"]
+    keywords = ["Claude", "Codex", "Copilot", "Cursor", "Gemini", "Antigravity", "OpenCode", "Kilo Code", "Amp", "Hermes", "Grok", "Qwen", "Kiro", "Kimi", "Cline", "Droid", "Mistral Vibe", "Auggie", "Muse", "ZCode", "WorkBuddy"]
     NAMES = NAMES
     name = "agents.ai_agents"
     icon = "bot"
@@ -221,8 +221,18 @@ class Agents(Plugin):
             field("expand", "agents.open_details_on_tap", kind="bool", default=True),
         ]),
         dict(type="agents.usage", may=["agents.refresh_usage"], needs=["account_usage", "claude_keychain"],
-             label="agents.ai_agent_usage", icon="battery", w=4, h=4, keywords=["claude", "codex", "ia", "ai", "agent", "quota", "usage", "limite", "coût", "cost"], fields=[
+             label="agents.ai_agent_usage", icon="battery", w=4, h=4,
+             keywords=["claude", "codex", "gemini", "antigravity", "ia", "ai", "agent", "quota", "usage", "limite", "coût", "cost"], fields=[
+            field("only", "agents.agents", kind="select", default="all",
+                  choices=[["all", "agents.all_agents"], ["claude", "Claude"], ["codex", "Codex"],
+                           ["gemini", "Gemini"], ["antigravity", "Antigravity"]]),
             field("cost", "agents.show_cost", kind="bool", default=False, help="agents.show_cost_hint"),
+        ]),
+        dict(type="agents.questions", may=[], needs=["cursor_approvals", "antigravity_approvals"],
+             label="agents.question", icon="chat", w=6, h=5,
+             keywords=["claude", "antigravity", "kilo", "opencode", "ai", "agent", "question", "approval", "choice", "질문", "선택지", "승인"], fields=[
+            field("only", "agents.agents", kind="select", default="all",
+                  choices=[["all", "agents.all_agents"], *[[agent, name] for agent, name in NAMES.items()]]),
         ]),
     ]
     stream_deck_support = {"agents.sessions": "simple", "agents.usage": "keys"}
@@ -887,12 +897,26 @@ class Agents(Plugin):
             return {"faces": [{"t": "words", "text": x.get("title") or x.get("project") or "…", "top": NAMES.get(x["agent"], ""), "icon": SESSION_ICONS.get(x["status"]),
                                "fill": keyart.ALERT if x["status"] in ("approval", "waiting", "error") else None, "off": x["status"] in ("idle", "ended")}
                               for x in sessions[:keys]]} if sessions else keyart.away("bot")
+        only = w.get("only")
+        show = lambda pid: only in (None, "all") or pid == only or pid.startswith(f"{only}:")  # noqa: E731
         windows = lambda usage: [v for v in (usage or {}).values() if isinstance(v, dict) and isinstance(v.get("pct"), (int, float))]  # noqa: E731
-        rows = [(f"{NAMES[agent]} {self.t(label)}", (a.get(agent) or {})[key]) for agent in ("claude", "codex")
+        rows = [(f"{NAMES[agent]} {self.t(label)}", (a.get(agent) or {})[key]) for agent in ("claude", "codex") if show(agent)
                 for key, label in (("five_hour", "agents.5_h"), ("seven_day", "agents.7_d")) if (a.get(agent) or {}).get(key)]
-        rows += [(f"{NAMES['claude']} {v['label']}", v) for v in windows(a.get("claude")) if v.get("label")]
-        tops = [("Gemini", a.get("gemini"))] + [(p.get("name") or pid, p.get("windows")) for pid, p in (a.get("providers") or {}).items()]
-        rows += [(name, max(windows(usage), key=lambda v: v["pct"])) for name, usage in tops if windows(usage)]
+        if show("claude"):
+            rows += [(f"{NAMES['claude']} {v['label']}", v) for v in windows(a.get("claude")) if v.get("label")]
+        if show("gemini") and windows(a.get("gemini")):
+            rows.append(("Gemini", max(windows(a.get("gemini")), key=lambda v: v["pct"])))
+        for pid, p in (a.get("providers") or {}).items():
+            if not show(pid):
+                continue
+            vals = windows(p.get("windows"))
+            if not vals:
+                continue
+            name = p.get("name") or pid
+            if pid == "antigravity" or only == pid:
+                rows += [(f"{name} {v['label']}" if v.get("label") else name, v) for v in vals]
+            else:
+                rows.append((name, max(vals, key=lambda v: v["pct"])))
         if not rows:
             return keyart.away("battery")
         if keys == 1:
@@ -1016,7 +1040,7 @@ class Agents(Plugin):
             return web.json_response({})
         if agent == "cursor" and not self.config.get("cursor_approvals", False):
             return web.json_response({})
-        if agent == "antigravity" and not self.config.get("antigravity_approvals", False):
+        if agent == "antigravity" and event.get("tool_name") != "AskUserQuestion" and not self.config.get("antigravity_approvals", False):
             self.hooked.add(agent)
             self._event(agent, {**event, "hook_event_name": "PreToolUse"})
             return web.json_response({})
@@ -2404,7 +2428,7 @@ class Agents(Plugin):
                 continue
             except quotas.NotPlan:
                 found = None
-            except (OSError, ValueError, KeyError, AttributeError, TypeError):
+            except (OSError, ValueError, KeyError, AttributeError, TypeError, subprocess.SubprocessError):
                 self._later(name, now, True)
                 continue
             self._later(name, now, False)

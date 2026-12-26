@@ -434,5 +434,9 @@
 	"hub.read_r_write_w_mb_s": "Baca {r} · tulis {w} MB/dtk",
 	"hub.n_mb_s": "{n} MB/dtk",
 	"hub.battery_of_this_pc": "Baterai PC ini",
-	"hub.n_plugged_in": "{n}%, dicolokkan"
+	"hub.n_plugged_in": "{n}%, dicolokkan",
+	"hub.dismiss_priority": "Dismiss for now",
+	"hub.dynamic_priority": "Dynamic priority mode",
+	"hub.dynamic_priority_off": "Dynamic priority mode off",
+	"hub.dynamic_priority_on": "Dynamic priority mode on"
 }

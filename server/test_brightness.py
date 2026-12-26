@@ -157,6 +157,16 @@ def test_ddc():
     assert brightness.mac_external([(1, 7, False), (2, 8, False)], "ddc_0", 10, True, screens) == {
         "ddc_0": ("External display 1", 65, "core.brightness_ddc_unavailable")}
 
+    # Software gamma fallback when DDC returns None on an external display
+    fake_gamma = {8: 100}
+    with patch.object(brightness, "mac_gamma_level", side_effect=lambda d: fake_gamma.get(d)), \
+            patch.object(brightness, "mac_gamma_set", side_effect=lambda d, p: fake_gamma.__setitem__(d, brightness.percentage(p)) or fake_gamma[d]):
+        fb = brightness.mac_external([(1, 7, False), (2, 8, False)], None, 0, False, screens, gamma=True)
+        assert fb == {"ddc_0": ("External display 1", 65, "core.brightness_ddc_unavailable"),
+                      "ddc_1": ("External display 2", 100, "core.brightness_ddc_unavailable")}
+        assert brightness.mac_external([(1, 7, False), (2, 8, False)], "ddc_1", -25, True, screens, gamma=True) == {
+            "ddc_1": ("External display 2", 75, "core.brightness_ddc_unavailable")}
+
 
 test_linux_asleep()
 test_mac_asleep()

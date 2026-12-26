@@ -12,5 +12,8 @@
   "battery.disconnected": "відключено, ",
   "battery.level": "{level}%",
   "battery.no_wireless_devices": "Немає бездротових пристроїв",
-  "battery.connected_mice_headsets_and_controllers_show": "Тут з'являються підключені миші, гарнітури й контролери з рівнем заряду."
+  "battery.connected_mice_headsets_and_controllers_show": "Тут з'являються підключені миші, гарнітури й контролери з рівнем заряду.",
+  "battery.left": "Left",
+  "battery.right": "Right",
+  "battery.case": "Case"
 }

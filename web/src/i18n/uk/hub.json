@@ -434,5 +434,9 @@
 	"hub.read_r_write_w_mb_s": "Читання {r} · запис {w} МБ/с",
 	"hub.n_mb_s": "{n} МБ/с",
 	"hub.battery_of_this_pc": "Батарея цього ПК",
-	"hub.n_plugged_in": "{n}%, від мережі"
+	"hub.n_plugged_in": "{n}%, від мережі",
+	"hub.dismiss_priority": "Dismiss for now",
+	"hub.dynamic_priority": "Dynamic priority mode",
+	"hub.dynamic_priority_off": "Dynamic priority mode off",
+	"hub.dynamic_priority_on": "Dynamic priority mode on"
 }

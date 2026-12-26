@@ -12,5 +12,8 @@
   "battery.disconnected": "niet verbonden, ",
   "battery.level": "{level}%",
   "battery.no_wireless_devices": "Geen draadloze apparaten",
-  "battery.connected_mice_headsets_and_controllers_show": "Verbonden muizen, headsets en controllers verschijnen hier met hun lading."
+  "battery.connected_mice_headsets_and_controllers_show": "Verbonden muizen, headsets en controllers verschijnen hier met hun lading.",
+  "battery.left": "Left",
+  "battery.right": "Right",
+  "battery.case": "Case"
 }

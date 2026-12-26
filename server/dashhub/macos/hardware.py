@@ -127,8 +127,8 @@ def bluetooth_batteries(rows):
 def profiler_batteries(data):
     """Connected Bluetooth devices with a battery level in `system_profiler SPBluetoothDataType -json`.
 
-    AirPods and most headphones only report here (left, right and case; the case is left out and the
-    lowest bud is shown). Names come from the user's own pairing list; addresses are not kept.
+    AirPods and most headphones report left, right, and/or case percentages; all available units are
+    kept in `parts` while `level` reflects the lowest active bud (or case if only case is reported).
     """
     out = []
     sections = data.get("SPBluetoothDataType") if isinstance(data, dict) else None
@@ -138,12 +138,19 @@ def profiler_batteries(data):
             for name, info in (entry.items() if isinstance(entry, dict) else ()):
                 if not isinstance(info, dict) or not isinstance(name, str) or not name.strip():
                     continue
-                levels = [level for key in ("device_batteryLevelLeft", "device_batteryLevelRight", "device_batteryLevelMain")
-                          if (level := _profiler_level(info.get(key))) is not None]
-                if not levels:
+                left = _profiler_level(info.get("device_batteryLevelLeft"))
+                right = _profiler_level(info.get("device_batteryLevelRight"))
+                case = _profiler_level(info.get("device_batteryLevelCase"))
+                main = _profiler_level(info.get("device_batteryLevelMain"))
+                bud_levels = [v for v in (left, right, main) if v is not None]
+                level = min(bud_levels) if bud_levels else case
+                if level is None:
                     continue
-                device = {"name": name.strip(), "level": min(levels), "charging": False, "source": "Bluetooth"}
-                if str(info.get("device_minorType", "")).lower() in ("headphones", "headset") or len(levels) > 1:
+                device = {"name": name.strip(), "level": level, "charging": False, "source": "Bluetooth"}
+                parts = {k: v for k, v in (("left", left), ("right", right), ("case", case)) if v is not None}
+                if parts:
+                    device["parts"] = parts
+                if str(info.get("device_minorType", "")).lower() in ("headphones", "headset") or bool(parts):
                     device["kind"] = "headphones"
                 out.append(device)
     return out

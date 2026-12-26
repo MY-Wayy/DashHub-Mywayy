@@ -12,5 +12,8 @@
   "battery.disconnected": "bağlı değil, ",
   "battery.level": "%{level}",
   "battery.no_wireless_devices": "Kablosuz cihaz yok",
-  "battery.connected_mice_headsets_and_controllers_show": "Bağlı fareler, kulaklıklar ve kumandalar şarj düzeyleriyle burada görünür."
+  "battery.connected_mice_headsets_and_controllers_show": "Bağlı fareler, kulaklıklar ve kumandalar şarj düzeyleriyle burada görünür.",
+  "battery.left": "Left",
+  "battery.right": "Right",
+  "battery.case": "Case"
 }

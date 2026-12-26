@@ -434,5 +434,9 @@
 	"hub.read_r_write_w_mb_s": "Lecture {r} · écriture {w} Mo/s",
 	"hub.n_mb_s": "{n} Mo/s",
 	"hub.battery_of_this_pc": "Batterie de ce PC",
-	"hub.n_plugged_in": "{n} %, branché"
+	"hub.n_plugged_in": "{n} %, branché",
+	"hub.dismiss_priority": "Masquer pour l’instant",
+	"hub.dynamic_priority": "Mode priorité dynamique",
+	"hub.dynamic_priority_off": "Mode priorité dynamique désactivé",
+	"hub.dynamic_priority_on": "Mode priorité dynamique activé"
 }

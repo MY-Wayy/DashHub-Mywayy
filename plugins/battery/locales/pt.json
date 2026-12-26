@@ -12,5 +12,8 @@
   "battery.disconnected": "desconectado, ",
   "battery.level": "{level}%",
   "battery.no_wireless_devices": "Nenhum dispositivo sem fio",
-  "battery.connected_mice_headsets_and_controllers_show": "Mouses, headsets e controles conectados aparecem aqui com a carga."
+  "battery.connected_mice_headsets_and_controllers_show": "Mouses, headsets e controles conectados aparecem aqui com a carga.",
+  "battery.left": "Left",
+  "battery.right": "Right",
+  "battery.case": "Case"
 }
