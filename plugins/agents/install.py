@@ -285,12 +285,14 @@ def entries(expected):
 
 def desired_key(port):
     handler = lambda name, wait=10: {"type": "command", "command": command("cmd", SCRIPT, f"antigravity {port} {name}"), "timeout": wait}
-    return {
-        "PreToolUse": [{"matcher": "*", "hooks": [handler("PreToolUse", ANTIGRAVITY_WAIT)]}],
+    key = {
         "PostToolUse": [{"matcher": "*", "hooks": [handler("PostToolUse")]}],
         "PreInvocation": [handler("UserPromptSubmit")],
         "Stop": [handler("Stop")],
     }
+    if ANTIGRAVITY_APPROVALS:
+        return {"PreToolUse": [{"matcher": "*", "hooks": [handler("PreToolUse", ANTIGRAVITY_WAIT)]}], **key}
+    return key
 
 
 def cline_script(port, event):
@@ -598,6 +600,7 @@ def codex_homes():
 
 EXTRA_HOMES = {}
 UNBLOCK = False
+ANTIGRAVITY_APPROVALS = False
 
 
 def sync_unblock(port):

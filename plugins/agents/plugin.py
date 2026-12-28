@@ -286,12 +286,17 @@ class Agents(Plugin):
         self.remote_store = self.data_dir / "agents.remote.json"
         self.remote_pcs = read_json(self.remote_store, {})
         self._extra_homes()
+        install.ANTIGRAVITY_APPROVALS = bool(self.config.get("antigravity_approvals", False))
         asyncio.get_running_loop().run_in_executor(None, self._refresh_hooks)
 
     async def configure(self):
         self._extra_homes()
         self.labels.clear()
         self.homes = (0, [])
+        wanted = bool(self.config.get("antigravity_approvals", False))
+        if wanted != install.ANTIGRAVITY_APPROVALS:
+            install.ANTIGRAVITY_APPROVALS = wanted
+            asyncio.get_running_loop().run_in_executor(None, self._refresh_hooks)
         if not self.config.get("unblock", True):
             self.blocked.clear()
             self.grants.clear()
