@@ -438,5 +438,17 @@
 	"hub.dismiss_priority": "Dismiss for now",
 	"hub.dynamic_priority": "Dynamic priority mode",
 	"hub.dynamic_priority_off": "Dynamic priority mode off",
-	"hub.dynamic_priority_on": "Dynamic priority mode on"
+	"hub.dynamic_priority_on": "Dynamic priority mode on",
+	"hub.standby": "Screen standby & dimming",
+	"hub.standby_never": "Never",
+	"hub.standby_never_hint": "Never dims (always bright)",
+	"hub.standby_summary": "Dims after {time} · {level}% brightness",
+	"hub.standby_after": "Dim after",
+	"hub.standby_brightness": "Brightness when dimmed",
+	"hub.standby_wake_only": "First tap only wakes screen",
+	"hub.standby_local_only": "Display-only screen: saved on this device only.",
+	"hub.standby_synced": "Synced immediately with your PC and screens.",
+	"hub.standby_min": "{n}m",
+	"hub.standby_sec": "{n}s",
+	"hub.standby_min_sec": "{m}m {s}s"
 }

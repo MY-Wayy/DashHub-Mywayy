@@ -135,6 +135,37 @@ async def put_deck(req):
     return web.json_response({"ok": True, "rev": rev})
 
 
+@routes.post("/api/idle")
+async def update_idle(req):
+    """Lets any screen with control access adjust standby dimming timeout, brightness, or wake behavior from the Deck."""
+    host = _host(req)
+    try:
+        body = await req.json()
+    except ValueError:
+        raise web.HTTPBadRequest()
+    if not isinstance(body, dict):
+        raise web.HTTPBadRequest()
+    cfg = copy.deepcopy(host.deck)
+    idle = dict(cfg.get("idle") or {})
+    if "seconds" in body:
+        try:
+            idle["seconds"] = max(0, min(86400, int(round(float(body["seconds"])))))
+        except (TypeError, ValueError):
+            raise web.HTTPBadRequest()
+    if "level" in body:
+        try:
+            idle["level"] = round(max(0.0, min(0.95, float(body["level"]))), 2)
+        except (TypeError, ValueError):
+            raise web.HTTPBadRequest()
+    if "wake_only" in body:
+        if not isinstance(body["wake_only"], bool):
+            raise web.HTTPBadRequest()
+        idle["wake_only"] = body["wake_only"]
+    cfg["idle"] = idle
+    host.set_deck(cfg)
+    return web.json_response({"ok": True, "idle": host.deck.get("idle")})
+
+
 @routes.get("/api/admin/pin")
 async def pin_state(req):
     return web.json_response({"set": deck.has_pin()})

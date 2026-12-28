@@ -25,6 +25,7 @@ import {
 	dismissPriority,
 	dynamicPriority,
 	editing,
+	effectiveIdle,
 	effectiveProfile,
 	enabledPlugins,
 	goToPage,
@@ -43,6 +44,7 @@ import {
 	profileChoice,
 	reachable,
 	readings,
+	saveIdle,
 	say,
 	scoped,
 	setNavHidden,
@@ -55,6 +57,7 @@ import {
 	toast,
 	toggleDynamicPriority,
 	type Deck as DeckConfig,
+	type Idle,
 	type Page,
 	type PluginInfo,
 	type Widget,
@@ -418,13 +421,13 @@ function useIdle(seconds: number, enabled: boolean, wakeOnly: boolean) {
 	return dim;
 }
 
-function Standby({ d, on }: { d: DeckConfig; on: boolean }) {
+function Standby({ d, idle, on }: { d: DeckConfig; idle: Idle; on: boolean }) {
 	const now = useClock(on, 30000);
-	const mode = saverAt(d.idle, now, d.screen?.saver);
+	const mode = saverAt(idle, now, d.screen?.saver);
 	const woke = useRef(false);
 	useEffect(() => {
 		if (on) woke.current = true;
-		else if (woke.current && d.idle.wake === "home") openProfile();
+		else if (woke.current && idle.wake === "home") openProfile();
 	}, [on]);
 	const dims = on && mode === "dim";
 	const saver = on && !dims ? mode : "";
@@ -434,8 +437,8 @@ function Standby({ d, on }: { d: DeckConfig; on: boolean }) {
 	}, [saver]);
 	return (
 		<>
-			<div class={`dim${dims && d.idle.wake_only ? " on" : ""}`} style={{ opacity: dims ? 1 - (d.idle.level ?? 0.2) : 0 }} />
-			{saver && <SaverFace idle={d.idle} mode={saver} wakes={d.idle.wake_only} />}
+			<div class={`dim${dims && idle.wake_only ? " on" : ""}`} style={{ opacity: dims ? 1 - (idle.level ?? 0.2) : 0 }} />
+			{saver && <SaverFace idle={idle} mode={saver} wakes={idle.wake_only} />}
 		</>
 	);
 }
@@ -523,6 +526,99 @@ const frontOf = (system?: Record<string, any>) => ({ app: String(system?.focus ?
 const foreground = () => frontOf(systemOf(profileChoice.peek().by ?? autoMachine()));
 // A machine that drops off keeps its profile this long, so a short network hiccup does not flip the screen.
 const GONE_MS = 15000;
+
+const IDLE_PRESETS = [0, 60, 180, 300, 600, 1800];
+
+function formatIdleTime(seconds: number) {
+	if (!seconds) return t("hub.standby_never");
+	const m = Math.floor(seconds / 60);
+	const s = seconds % 60;
+	if (!m) return t("hub.standby_sec", { n: s });
+	if (!s) return t("hub.standby_min", { n: m });
+	return t("hub.standby_min_sec", { m, s });
+}
+
+function StandbySheet() {
+	const idle = effectiveIdle.value;
+	const seconds = idle.seconds ?? 0;
+	const pct = Math.round((idle.level ?? 0.6) * 100);
+	const [draftPct, setDraftPct] = useState(pct);
+	useEffect(() => setDraftPct(pct), [pct]);
+	const sliderStyle = {
+		"--attr-min": 0,
+		"--attr-max": 80,
+		"--control-value": draftPct,
+		"--slider-progress": `${(draftPct / 80) * 100}%`,
+	} as Record<string, string | number>;
+	const setSeconds = (next: number) => void saveIdle({ seconds: Math.max(0, next) });
+	const commitLevel = (nextPct: number) => void saveIdle({ level: nextPct / 100 });
+	return (
+		<div class="sheet-body standby-sheet">
+			<h2 class="sheet-title">{t("hub.standby")}</h2>
+			<p class="sheet-sub">
+				{seconds > 0 ? t("hub.standby_summary", { time: formatIdleTime(seconds), level: draftPct }) : t("hub.standby_never_hint")}
+			</p>
+			<div class="standby-section">
+				<span class="standby-label">{t("hub.standby_after")}</span>
+				<div class="pf-keys standby-presets" role="group" aria-label={t("hub.standby_after")}>
+					{IDLE_PRESETS.map((val) => (
+						<button
+							type="button"
+							key={val}
+							class={`pf-key standby-chip${seconds === val ? " on" : ""}`}
+							aria-pressed={seconds === val}
+							onClick={() => setSeconds(val)}>
+							<span>{formatIdleTime(val)}</span>
+						</button>
+					))}
+				</div>
+				<div class="standby-step">
+					<button type="button" class="standby-step-btn" disabled={seconds <= 0} onClick={() => setSeconds(Math.max(0, seconds - 30))}>
+						-30s
+					</button>
+					<span class="standby-current">{formatIdleTime(seconds)}</span>
+					<button type="button" class="standby-step-btn" onClick={() => setSeconds(seconds + 30)}>
+						+30s
+					</button>
+				</div>
+			</div>
+			{seconds > 0 && (
+				<div class="standby-section">
+					<div class="standby-row">
+						<label class="standby-label" for="standby-brightness">
+							{t("hub.standby_brightness")}
+						</label>
+						<span class="standby-value">{draftPct}%</span>
+					</div>
+					<input
+						id="standby-brightness"
+						class="standby-range"
+						type="range"
+						min={0}
+						max={80}
+						step={5}
+						value={draftPct}
+						aria-valuetext={`${draftPct}%`}
+						style={sliderStyle}
+						onInput={(e) => setDraftPct(Number(e.currentTarget.value))}
+						onChange={(e) => commitLevel(Number(e.currentTarget.value))}
+					/>
+				</div>
+			)}
+			<div class="pf-keys pf-options">
+				<button
+					type="button"
+					class={`pf-key${idle.wake_only ? " on" : ""}`}
+					aria-pressed={Boolean(idle.wake_only)}
+					onClick={() => void saveIdle({ wake_only: !idle.wake_only })}>
+					<Icon name="sun" size={20} />
+					<span>{t("hub.standby_wake_only")}</span>
+				</button>
+			</div>
+			<p class="sheet-sub">{t(access.value === "view" ? "hub.standby_local_only" : "hub.standby_synced")}</p>
+		</div>
+	);
+}
 
 function ProfileSheet() {
 	const d = deck.value!;
@@ -712,7 +808,8 @@ export function Deck() {
 	const swipe = useRef<{ x: number; y: number; on: boolean; warm?: boolean; t?: number } | null>(null);
 	const three = useRef<{ x: number; y: number; fired: boolean } | null>(null);
 	useTheme(d);
-	const dim = useIdle(d?.idle.seconds ?? 0, !editing.value, Boolean(d?.idle.wake_only));
+	const idle = effectiveIdle.value;
+	const dim = useIdle(idle.seconds ?? 0, !editing.value, Boolean(idle.wake_only));
 	useEffect(() => void (dimmed.value = dim), [dim]);
 	useFollow();
 	useUpdatesBanner();
@@ -882,6 +979,16 @@ export function Deck() {
 					{!editing.value && (
 						<button
 							type="button"
+							class={`rail-btn rail-standby${(idle.seconds ?? 0) === 0 ? " on" : ""}`}
+							aria-label={t("hub.standby")}
+							title={t("hub.standby")}
+							onClick={() => openSheet(StandbySheet)}>
+							<Icon name="moon" size={20} />
+						</button>
+					)}
+					{!editing.value && (
+						<button
+							type="button"
 							class={`rail-btn rail-prio${dynamicPriority.value ? " on" : ""}`}
 							aria-pressed={dynamicPriority.value}
 							aria-label={t("hub.dynamic_priority")}
@@ -1013,7 +1120,7 @@ export function Deck() {
 			<div class={`toast${toast.value ? " show" : ""}`} role="status">
 				{toast.value}
 			</div>
-			<Standby d={d} on={dim} />
+			<Standby d={d} idle={idle} on={dim} />
 			<LinkLayer covered={companionScreen} />
 		</div>
 	);

@@ -1,17 +1,24 @@
 # AI Session Handoff
 
 ## Metadata
-- Last Updated: 2026-12-27 13:53 (KST)
+- Last Updated: 2026-12-28 17:05 (KST)
 - Last OS / Tool: Windows / Antigravity
-- Branch / Git Status: `custom` (`origin/custom` 추적, 이번 세션에서 Windows 환경 구성 및 `companion/gradle/wrapper/gradle-wrapper.properties` + `AI_HANDOFF.md` 커밋·푸시 예정)
+- Branch / Git Status: `custom` (`origin/custom` 추적, 워킹 트리 clean)
 
 ## 1. Current Goal
-- `custom` 브랜치에서 DashHub를 Mac/iPhone 실기기 테스트 가능한 상태로 유지하면서, 커스텀 기능(Antigravity 사용량/MCP 질문, Kilo Code 브리지, Apple 미리 알림, 유동 우선순위 모드, AirPods 3유닛 배터리, macOS 외부 모니터 밝기·전면 앱 프로필 자동 전환)을 안정화하고 다음 작업(실기기 검증·추가 커스터마이징)으로 이어감.
+- `custom` 브랜치에서 DashHub를 Windows/macOS/iPhone 실기기 환경에서 안정적으로 상시 실행하면서, 커스텀 기능(빠른 게임 감지·게이머 프로필 자동 전환/홈 복귀, 덱 내 화면 대기·밝기 설정 시트, Antigravity/Kilo 브리지, 유동 우선순위 모드, 활성화된 독 기기 조회, macOS 전용 기능)을 유지·확장함.
 
 ## 2. Current State (Done vs In Progress)
-- **완료된 작업 (`54ea1759` 포함, Windows 실행 환경 검증 완료)**:
-  - **Windows 개발/실행 환경**: Python 3.11.9 설치 및 `server/.venv` 생성(`server/requirements.txt` 전체 — `winsdk`, `quickjs`, `python-rtmidi`, `pycaw`, `pywin32`, `bleak` 등 프리빌드 휠 설치 완료), `web/node_modules`(pnpm v10) 및 `web/dist` 빌드 완료, `server/.venv` 백그라운드 데몬 실행(`DashHub 0.5.1`, 포트 `47725`) 및 `/` HTTP `200`, `/api/admin/access` `active_docks: true` 응답 확인
-  - **Windows 로컬 에이전트 설정 완료**: `plugins/agents/install.py --antigravity-mcp` 및 `--agent kilo` 실행 완료(오류 0건) — Antigravity `dashhub-ask` MCP, Antigravity 훅, Kilo Code 브리지 모두 `installed` 상태
+- **완료된 작업 (Windows 독립 상시 실행 + 게임 자동 감지 + 덱 밝기/대기 설정 포함)**:
+  - **Windows 독립 상시 실행 환경**: Windows 작업 스케줄러 `DashHub`(로그인 시 자동 실행, 숨김 창, 자동 재시작) 등록 및 로컬 스크립트(`data/run-dashhub.ps1`, `data/stop-dashhub.ps1`, 로그 `data/dashhub-win.log`)로 에디터/서버 재시작과 무관하게 포트 `47725` 상시 실행 중
+  - **게임 자동 감지 & 게이머 프로필/홈 복귀 (`plugins/game_launcher/{plugin.py,launchers.py}`, 로컬 `data/`)**:
+    - `plugin.py`: 전체 라이브러리 스캔(30초)과 별개로 실행 중인 게임만 4초마다 감시하는 경량 루프(`_watch_running`) 추가
+    - `launchers.py`: Vanguard/BattlEye/EA AntiCheat 등으로 `exe` 경로 읽기가 막힐 때 프로세스 이름 폴백(`find_running`, `GENERIC_EXES` 제외) 추가
+    - 로컬 `data/` 설정(Git 외부): `ea`, `battlenet`, `riot`, `ubisoft`, `rockstar`, `xbox`, `gog` 런처 활성화 + `data/plugins/steam-libraries.json`에 독립 실행 게임 9개 등록(총 62개 감지 확인), `게이머` 프로필 `hold: 5`, `일상` `defaultPage: 홈`, `게임 종료 시 홈으로 돌아가기` 자동화(`games.playing == false`, `hold: 6`) 추가
+  - **덱 내 화면 대기·밝기 설정 UI (`server/dashhub/routes/editor.py`, `web/src/core/store.ts`, `web/src/deck/Deck.tsx`, `web/src/styles/deck.css`, `web/src/i18n/{ko,en}/hub.json`)**:
+    - `POST /api/idle` 엔드포인트 추가(`control`/`admin` 권한 허용, `seconds`/`level`/`wake_only` 검증 및 `deck.json` 저장 + 전체 화면 SSE 브로드캐스트)
+    - 덱 레일 끝쪽 달(`moon`) 버튼 → `StandbySheet` 추가(프리셋 `안 함/1분/3분/5분/10분/30분`, `-30s/+30s` 미세 조정, 네이티브 `<input type="range">` 어두울 때 밝기 슬라이더, 첫 터치 깨우기 토글; 보기 전용 화면은 `localStorage` 폴백); 로컬 `data/deck.json` `idle.seconds`를 `300`초(5분)로 조정
+  - **Windows 개발/에이전트 환경**: Python 3.11.9 `server/.venv`, `web/dist` 빌드 완료, `plugins/agents/install.py --antigravity-mcp` 및 `--agent kilo` 등록 완료
   - **개발/실기기 테스트 환경 (macOS)**: `server/.venv`(Python 3.11), `web/node_modules`, `web/dist` 빌드 완료, macOS LaunchAgent(`com.dashhub.dev`)로 `server/dev.py` 상시 실행 중(Vite `:5173`, LAN `:42176`, `data/settings.json` `others: "control"`)
   - **Antigravity 사용량 위젯 (`plugins/agents/quotas.py`, `plugin.py`, `widget.js`, `sample.json`)**: 크로스OS `antigravity_path()`, 다중 그룹/버킷/span 파싱(`antigravity_parse()`), `agents.usage` `only` 필터 및 4개 윈도우 표시
   - **Apple 미리 알림 (`plugins/apple_reminders/`)**: macOS EventKit 네이티브 헬퍼(`native/DashHubReminders.m` + `Info.plist` → `data/apple_reminders_helper`), 6개 목록·색상·순서 구분, 빠른 목록 필터 필 & `list` 고정 필터, 완료 체크 + 5초 실행 취소
@@ -35,34 +42,37 @@
 - 외부 모니터 DDC/CI 실패 시 소프트웨어 감마(`0.15`~`1.0`)로 폴백하며, 종료 시 `CGDisplayRestoreColorSyncSettings()`로 원복함.
 
 ## 4. Touched Files
-- `AI_HANDOFF.md`: Windows 실행 환경 구성 및 핸드오프 스냅샷 최신화
+- `AI_HANDOFF.md`: Windows 독립 실행, 게임 감지 개선, 덱 대기/밝기 설정 UI 핸드오프 최신화
+- `plugins/game_launcher/{plugin.py,launchers.py}`: 4초 경량 실행 게임 감시(`_watch_running`) 및 안티치트 프로세스명 폴백(`find_running`)
+- `server/dashhub/routes/editor.py`: 덱에서 대기/밝기 설정을 저장·동기화하는 `POST /api/idle` 추가
+- `web/src/core/store.ts`, `web/src/deck/Deck.tsx`, `web/src/styles/deck.css`, `web/src/i18n/{ko,en}/hub.json`: 덱 내 `StandbySheet` 및 레일 달 버튼, `effectiveIdle`/`saveIdle`, 네이티브 슬라이더 스타일 추가
 - `companion/gradle/wrapper/gradle-wrapper.properties`: Gradle 배포 URL `8.14.3` → `9.7.1` 변경 (참고: `distributionSha256Sum`은 이전 값 그대로 유지됨)
 - `plugins/agents/{mcp_ask.py,approvals.py,approval_hook.py,install.py,plugin.py,quotas.py,widget.js,widget.css,test_more_agents.py,test_questions.py}`, `plugins/agents/bridges/opencode.js`: Antigravity/Kilo Code 사용량·질문·승인 지원 일체
 - `plugins/apple_reminders/`: macOS EventKit 기반 Apple 미리 알림 플러그인 및 테스트 일체
 - `plugins/battery/{widget.js,widget.css,locales/*.json}`, `server/dashhub/macos/hardware.py`, `server/test_macos.py`: AirPods 왼쪽/오른쪽/본체 개별 배터리 지원
 - `server/dashhub/builtin/brightness.py`, `server/test_brightness.py`: macOS 외부 모니터 소프트웨어 감마 밝기 폴백
 - `server/dashhub/focus.py`, `server/test_focus.py`: macOS `lsappinfo_pid()` 파싱 수정
-- `web/src/deck/{priority.ts,Deck.tsx}`, `web/src/core/store.ts`, `web/src/styles/deck.css`, `web/src/edit/{AgentHooks.tsx,sample.json}`, `web/src/i18n/*/hub.json`: 유동 우선순위 모드, 레일 숨김/복원, 훅 UI, 프리뷰 데이터
 
 ## 5. OS / Environment Notes
-- **실행 중인 서버 (Windows)**: `server/.venv`의 Python 3.11.9로 `python -m dashhub` 데몬 상시 실행 중(포트 `47725`, `web/dist` 서빙). `web/` 변경 반영 시 `npm --prefix web run build` 후 서버 재시작 필요. `apple_reminders` 확장은 macOS 전용이라 Windows 시작 시 정상적으로 건너뜀(`Apple Reminders only runs on macOS`).
+- **실행 중인 서버 (Windows)**: 작업 스케줄러 `DashHub`(`data/run-dashhub.ps1` / `data/stop-dashhub.ps1`, 로그 `data/dashhub-win.log`)가 `server/.venv`(Python 3.11.9)로 `python -m dashhub`를 에디터와 독립 상시 실행 중(포트 `47725`, `web/dist` 서빙). `web/` 변경 반영 시 `npm --prefix web run build` 후 작업 스케줄러 재시작 필요. `apple_reminders` 확장은 macOS 전용이라 Windows 시작 시 정상적으로 건너뜀.
 - **실행 중인 개발 서버 (macOS)**: LaunchAgent `com.dashhub.dev` (로그 `data/dev.log`)가 `server/dev.py` 상시 실행 중 (Vite `:5173`, LAN `:42176`).
 - **Python 버전 주의 (Windows)**: Python 3.14에서는 `winsdk`·`quickjs` 빌드가 실패하므로 반드시 Python 3.11(`server/.venv`) 사용 필요.
-- **로컬 에이전트 설정 (Git 외부)**: Windows에서는 `plugins/agents/install.py --antigravity-mcp` 및 `--agent kilo` 실행 완료(재시작 시 반영). macOS에서도 동일한 스크립트로 등록됨.
+- **로컬 데이터/에이전트 설정 (Git 외부)**: `data/settings.json`(런처 확장 활성화), `data/plugins/steam-libraries.json`(독립 실행 게임 9개), `data/deck.json`(게이머 `hold: 5`, `게임 종료 시 홈으로 돌아가기` 자동화, `idle.seconds: 300`), Antigravity MCP/훅 및 Kilo 브리지는 각 PC 로컬에 저장됨.
 - **OS별 동작 차이**: `plugins/apple_reminders/`와 `brightness.py` 감마 폴백/`focus.py` `lsappinfo` 수정은 macOS 전용 경로이며 Windows/Linux 실행에는 영향 없음.
 
 ## 6. Exact Next Steps
-1. Antigravity / Kilo Code 재시작 후 `dashhub-ask` MCP(`ask_user_dashhub`) 및 Kilo 브리지 실호출 확인.
-2. Windows 브라우저(`http://127.0.0.1:47725/app`) 및 모바일/태블릿에서 `custom` 기능(유동 우선순위, 3손가락 스와이프, 활성화된 독 기기) 실사용 점검.
-3. 필요 시 `companion/gradle/wrapper/gradle-wrapper.properties`의 `distributionSha256Sum`을 Gradle `9.7.1`용 체크섬으로 갱신하거나 `8.14.3`으로 복원 확인.
+1. 아이폰 Safari 새로고침 후 덱 레일 달(🌙) 아이콘으로 대기 시간·밝기 조절 실사용 확인.
+2. Windows PC에서 실제 게임 실행·종료 시 `게이머` 프로필 자동 전환 및 종료 후 `홈` 복귀 동작 검증.
+3. Antigravity / Kilo Code 재시작 후 `dashhub-ask` MCP(`ask_user_dashhub`) 실호출 확인.
+4. 필요 시 `companion/gradle/wrapper/gradle-wrapper.properties`의 `distributionSha256Sum`을 Gradle `9.7.1`용 체크섬으로 갱신하거나 `8.14.3`으로 복원 확인.
 
 ## 7. Open Questions / Blockers
 - `companion/gradle/wrapper/gradle-wrapper.properties`가 `gradle-9.7.1-bin.zip`으로 변경되었으나 `distributionSha256Sum`은 기존 `8.14.3` 값이 남아 있어 Gradle 빌드 시 체크섬 불일치 가능성 있음.
 - Antigravity `agy`의 VS Code 동시 질문/승인 미지원만 엔진 제약으로 기록 유지.
 
 ## 8. Session Log (최근 5개만 유지)
-- [2026-12-27 | Windows | Antigravity] Python 3.11.9 기반 `server/.venv`·`web/dist` 빌드, `custom`(`54ea1759`) 재빌드·서버 실행(`:47725`, `active_docks` 확인), Antigravity MCP/훅 및 Kilo 브리지 설치 완료
+- [2026-12-28 | Windows | Antigravity] 덱 내 `StandbySheet`(대기 전환 시간 프리셋/±30s/밝기 슬라이더/첫 터치 깨우기) 및 `POST /api/idle` 구현·빌드·검증 완료
+- [2026-12-28 | Windows | Antigravity] 4초 실행 게임 감시(`_watch_running`)·안티치트 프로세스명 폴백 구현, 런처 확장 활성화 및 독립 게임 9개 등록(62개 감지), 게이머 프로필·종료 시 홈 복귀 자동화 구성
+- [2026-12-28 | Windows | Antigravity] Windows 작업 스케줄러 `DashHub`(`data/run-dashhub.ps1`) 등록으로 에디터/서버 재시작과 무관한 독립 상시 실행 구성
+- [2026-12-27 | Windows | Antigravity] Python 3.11.9 기반 `server/.venv`·`web/dist` 빌드, `custom`(`54ea1759`) 재빌드·서버 실행(`:47725`), Antigravity MCP/훅 및 Kilo 브리지 설치 완료
 - [2026-12-27 | macOS | Kilo Code] `표시 중` / 활성 상태 텍스트 파란색(`#60a5fa`) 하이라이트 적용 (`DeviceMap.tsx`, `edit.css`)
-- [2026-12-27 | macOS | Kilo Code] Editor 설정(기기 및 화면)에 실시간 `활성화된 독 기기(active_docks)` 목록 구현 및 브라우저 온라인 상태 표시 보완
-- [2026-12-27 | macOS | Kilo Code] 플로팅 페이지 열기 버튼(`.nav-show`) 제거 및 세 손가락 스와이프(오른쪽 열기/왼쪽 닫기)·`Cmd/Ctrl+\` 단축키 구현
-- [2026-12-27 | macOS | Kilo Code] `custom` 브랜치 커밋(`b1ddb51c`, `39a3bced`)·`origin/custom` 푸시 및 `.kilocode/rules/handoff.md` 기반 `AI_HANDOFF.md` 스냅샷 저장

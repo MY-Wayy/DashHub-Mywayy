@@ -438,5 +438,17 @@
 	"hub.dismiss_priority": "잠시 닫기",
 	"hub.dynamic_priority": "유동 우선순위 모드",
 	"hub.dynamic_priority_off": "유동 우선순위 모드 꺼짐",
-	"hub.dynamic_priority_on": "유동 우선순위 모드 켜짐"
+	"hub.dynamic_priority_on": "유동 우선순위 모드 켜짐",
+	"hub.standby": "화면 대기 및 밝기",
+	"hub.standby_never": "안 함",
+	"hub.standby_never_hint": "어두워지지 않음 (항상 켜짐)",
+	"hub.standby_summary": "{time} 후 어둡게 · 밝기 {level}%",
+	"hub.standby_after": "어둡게 전환 시간",
+	"hub.standby_brightness": "어두울 때 밝기",
+	"hub.standby_wake_only": "어두울 때 첫 터치로만 깨우기",
+	"hub.standby_local_only": "보기 전용 화면이라 이 기기에만 저장됩니다.",
+	"hub.standby_synced": "설정이 PC와 연결된 화면에 바로 적용됩니다.",
+	"hub.standby_min": "{n}분",
+	"hub.standby_sec": "{n}초",
+	"hub.standby_min_sec": "{m}분 {s}초"
 }

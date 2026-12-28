@@ -300,6 +300,52 @@ export function toggleDynamicPriority() {
 	return next;
 }
 
+const IDLE_LOCAL_KEY = "dashhub.idleLocal";
+type IdlePatch = Partial<Pick<Idle, "seconds" | "level" | "wake_only">>;
+function readLocalIdle(): IdlePatch {
+	if (typeof localStorage === "undefined") return {};
+	try {
+		const raw = JSON.parse(localStorage.getItem(IDLE_LOCAL_KEY) ?? "{}");
+		return raw && typeof raw === "object" ? raw : {};
+	} catch {
+		return {};
+	}
+}
+const localIdle = signal<IdlePatch>(readLocalIdle());
+export const effectiveIdle = computed<Idle>(() => {
+	const base: Idle = deck.value?.idle ?? { seconds: 90, level: 0.6, wake_only: false };
+	return access.value === "view" ? { ...base, ...localIdle.value } : base;
+});
+export async function saveIdle(patch: IdlePatch) {
+	const cur = effectiveIdle.value;
+	const next: Idle = {
+		...cur,
+		...(patch.seconds !== undefined ? { seconds: Math.max(0, Math.min(86400, Math.round(patch.seconds))) } : {}),
+		...(patch.level !== undefined ? { level: Math.round(Math.max(0, Math.min(0.95, patch.level)) * 20) / 20 } : {}),
+		...(patch.wake_only !== undefined ? { wake_only: patch.wake_only } : {}),
+	};
+	if (access.value === "view") {
+		const merged: IdlePatch = { ...localIdle.value, seconds: next.seconds, level: next.level, wake_only: next.wake_only };
+		localIdle.value = merged;
+		if (typeof localStorage !== "undefined") localStorage.setItem(IDLE_LOCAL_KEY, JSON.stringify(merged));
+		return true;
+	}
+	const prev = deck.value;
+	if (prev) deck.value = { ...prev, idle: next };
+	try {
+		const res = await api<{ ok: boolean; idle?: Idle }>("POST", "/api/idle", {
+			...(patch.seconds !== undefined ? { seconds: next.seconds } : {}),
+			...(patch.level !== undefined ? { level: next.level } : {}),
+			...(patch.wake_only !== undefined ? { wake_only: next.wake_only } : {}),
+		});
+		if (res?.idle && deck.value) deck.value = { ...deck.value, idle: res.idle };
+		return true;
+	} catch {
+		if (prev) deck.value = prev;
+		return false;
+	}
+}
+
 export const effectiveProfile = computed(() => {
 	const forced = pinnedProfile ? undefined : screenShow("profile")[0];
 	const choice = forced ? { active: forced, manual: true, locked: true, follow: false } : profileChoice.value;

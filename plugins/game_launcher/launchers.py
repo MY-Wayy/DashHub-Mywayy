@@ -528,30 +528,54 @@ def folder_size(folder, most=200_000, seconds=20):
     return round(total / 1e9, 1)
 
 
+GENERIC_EXES = {"client.exe", "launcher.exe", "game.exe", "main.exe", "app.exe", "start.exe", "play.exe", "bootstrap.exe", "riotclientservices.exe"}
+
+
 def find_running(targets):
     """The games with a process started from their folder, or from their exact program, each with when its oldest one started.
-    targets maps a game id to (folder or program, exact)."""
+    targets maps a game id to (folder or program, exact) or (folder or program, exact, fallback_names)."""
     import psutil
 
-    wanted = [(gid, os.path.normcase(os.path.normpath(str(path))), exact) for gid, (path, exact) in targets.items()
-              if Path(path).parent != Path(path)]
+    wanted = []
+    by_name = {}
+    for gid, spec in targets.items():
+        path, exact = spec[0], spec[1]
+        names = spec[2] if len(spec) > 2 else ()
+        if Path(path).parent == Path(path):
+            continue
+        norm = os.path.normcase(os.path.normpath(str(path)))
+        wanted.append((gid, norm, exact))
+        fallbacks = set(n.lower() for n in names if n)
+        if exact:
+            base = Path(path).name.lower()
+            if base and base not in GENERIC_EXES:
+                fallbacks.add(base)
+        for n in fallbacks:
+            if n not in GENERIC_EXES:
+                by_name.setdefault(n, gid)
     found = {}
     if not wanted:
         return found
     # The start time is only asked for a match: for each protected process psutil lists the whole system to find it.
-    for proc in psutil.process_iter(["exe"]):
+    for proc in psutil.process_iter(["exe", "name"]):
         exe = proc.info.get("exe")
-        if not exe:
-            continue
-        exe = os.path.normcase(os.path.normpath(exe))
-        for gid, path, exact in wanted:
-            if exe == path if exact else exe.startswith(path + os.sep):
-                try:
-                    created = proc.create_time()
-                except psutil.Error:
-                    created = None
-                found[gid] = min(found.get(gid, float("inf")), created or time.time())
-                break
+        matched = None
+        if exe:
+            exe = os.path.normcase(os.path.normpath(exe))
+            for gid, path, exact in wanted:
+                if exe == path if exact else exe.startswith(path + os.sep):
+                    matched = gid
+                    break
+        elif by_name:
+            # Kernel anti-cheat (e.g. Vanguard, BattlEye, EA AntiCheat) may deny exe path reads while leaving the process name visible.
+            name = (proc.info.get("name") or "").lower()
+            matched = by_name.get(name)
+        if matched is not None:
+            try:
+                created = proc.create_time()
+            except psutil.Error:
+                created = None
+            found[matched] = min(found.get(matched, float("inf")), created or time.time())
     return found
 
 

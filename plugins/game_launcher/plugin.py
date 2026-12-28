@@ -888,6 +888,8 @@ class Games(_Images, Plugin):
         self.featured, self.featured_lock = {}, asyncio.Lock()
         self.free_pages = {}
         self.random_at = -math.inf
+        self._targets = {}
+        self.watching = asyncio.create_task(self._watch_running())
         self._publish()
 
     async def configure(self):
@@ -899,7 +901,7 @@ class Games(_Images, Plugin):
             self.pages = {k: v for k, v in self.pages.items() if isinstance(v, dict) and (v.get("page") or {}).get("cover")}
 
     async def stop(self):
-        for task in (self.measuring, self.fetching):
+        for task in (self.measuring, self.fetching, getattr(self, "watching", None)):
             if task:
                 task.cancel()
 
@@ -1060,6 +1062,56 @@ class Games(_Images, Plugin):
     def _own_art(self):
         return self.data_dir / "game-art"
 
+    _ANTICHEAT_NAMES = {
+        "riot:valorant.live": ("valorant-win64-shipping.exe",),
+        "riot:league_of_legends.live": ("league of legends.exe",),
+        "battlenet:prometheus": ("overwatch.exe",),
+        "battlenet:s1": ("starcraft.exe",),
+    }
+
+    def _build_targets(self, how, kept):
+        targets = {}
+        for gid, h in how.items():
+            if not (isinstance(h.get("stop"), Path) and not h.get("process")):
+                continue
+            names = list(self._ANTICHEAT_NAMES.get(gid, ()))
+            prog = h.get("program")
+            if isinstance(prog, Path) and prog.suffix.lower() == ".exe":
+                names.append(prog.name.lower())
+            targets[gid] = (h["stop"], bool(h.get("exact")), tuple(names))
+        for gid, d in self.library.dirs.items():
+            if gid in kept - SOFTWARE and isinstance(d, Path):
+                targets[gid] = (d, False, ())
+        return targets
+
+    def _check_running(self, root, targets):
+        steam_running = self.library.running(root) if root is not None else ""
+        if steam_running in TOOLS | SOFTWARE:
+            steam_running = ""
+        try:
+            started = launchers.find_running(targets)
+        except (OSError, psutil.Error):
+            started = {}
+        running = steam_running or max(started, key=started.get, default="")
+        return running, started.get(running)
+
+    async def _watch_running(self):
+        """Lightweight 4s running-game check so profile switching reacts quickly without re-scanning full libraries."""
+        while True:
+            await asyncio.sleep(4)
+            if not (self.root is not None or self._targets):
+                continue
+            if not (self.running or self.host.watched() or self.host.usage.needs(self)):
+                continue
+            try:
+                running, started = await asyncio.to_thread(self._check_running, self.root, dict(self._targets))
+            except Exception:
+                continue
+            if running != self.running:
+                self.running = running
+                self.since = (started or time.time()) if running else 0.0
+                self._publish()
+
     def _scan(self, root, sources, extra=None):
         extra = extra or {}
         others, how = self.library.others(root, sources, self.libraries, self._covers, extra)
@@ -1068,17 +1120,10 @@ class Games(_Images, Plugin):
         kept = {g["id"] for g in games}
         found = {"steam" if g["source"] == "shortcut" else g["source"] for g in others if g["source"] != "custom"} | ({"steam"} if steam_games else set())
         how = {k: v for k, v in how.items() if k in kept}
-        steam_running = self.library.running(root) if root is not None else ""
-        if steam_running in TOOLS | SOFTWARE:
-            steam_running = ""
-        targets = {gid: (h["stop"], bool(h.get("exact"))) for gid, h in how.items() if isinstance(h.get("stop"), Path) and not h.get("process")}
-        targets.update({gid: (d, False) for gid, d in self.library.dirs.items() if gid in kept - SOFTWARE and isinstance(d, Path)})
-        try:
-            started = launchers.find_running(targets)
-        except (OSError, psutil.Error):
-            started = {}
-        running = steam_running or max(started, key=started.get, default="")
-        return games, how, running, found, started.get(running)
+        targets = self._build_targets(how, kept)
+        self._targets = targets
+        running, started = self._check_running(root, targets)
+        return games, how, running, found, started
 
     def _publish(self):
         names = {**{g["id"]: g["name"] for g in self._recent()}, **{g["id"]: g["name"] for g in self.games}}
