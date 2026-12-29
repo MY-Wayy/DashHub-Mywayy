@@ -1,15 +1,25 @@
 # AI Session Handoff
 
 ## Metadata
-- Last Updated: 2026-12-29 12:53 (KST)
-- Last OS / Tool: Windows / Antigravity
-- Branch / Git Status: `custom` (`origin/custom` 추적, 워킹 트리 clean)
+- Last Updated: 2026-12-29 20:41 (KST)
+- Last OS / Tool: macOS / Antigravity
+- Branch / Git Status: `custom` (`origin/custom` 추적; `companion/gradle/wrapper/gradle-wrapper.properties` 타임스탬프 변경분만 로컬 미커밋)
 
 ## 1. Current Goal
 - `custom` 브랜치에서 DashHub를 Windows/macOS/iPhone 실기기 환경에서 안정적으로 상시 실행하면서, 커스텀 기능(에이전트 선택지/승인 3/4 위젯 & 주황색 테두리 하이라이트, 중복 팝업 배너 제거, SSE `build` 자동 리로드, 빠른 게임 감지·게이머 프로필 자동 전환/홈 복귀, 덱 내 화면 대기·밝기 설정 시트, Antigravity/Kilo 브리지, 유동 우선순위 모드, 활성화된 독 기기 조회, macOS 전용 기능)을 유지·확장함.
 
 ## 2. Current State (Done vs In Progress)
-- **완료된 작업 (에이전트 3/4 승인/질문 위젯 + 주황색 테두리 + 중복 팝업 제거 + SSE `build` 자동 리로드 포함)**:
+- **완료된 작업 (에이전트 3/4 승인/질문 위젯 + 주황색 테두리 + 중복 팝업 제거 + SSE `build` 자동 리로드 + macOS 스크롤·슬라이더·날씨·프로필 시트 통합 포함)**:
+  - **macOS 스크롤 방향 수정 (`server/dashhub/macos/input.py`, `server/test_macos.py`)**:
+    - `scroll(notches)`가 `CFPreferencesCopyAppValue("com.apple.swipescrolldirection", kCFPreferencesAnyApplication)`으로 macOS 자연스러운 스크롤 설정을 읽어 켜져 있을 때(기본 `True`) `notches` 부호를 반전하도록 수정 (`test_macos.py` 통과)
+  - **채우기(`fill`) 볼륨 슬라이더 드래그 개선 (`web/src/widgets/core.tsx`, `web/src/styles/deck.css`)**:
+    - 가로형 `fill` 슬라이더에 투명 `<input type="range" class="slider-range" data-noswipe>` 오버레이를 적용해 마우스·모바일 터치 모두에서 탭 이동과 드래그가 네이티브로 동작하도록 개선(`.slider-tap` 음소거 버튼은 `z-index: 1` 유지)
+    - 세로형·기타 커스텀 슬라이더에도 `.slider-fill` `pointer-events: none`, `-webkit-user-select: none`, `window` 포인터 추적, 드래그 중 트랜지션 해제 적용
+  - **아이폰 날씨 전체화면 시트 반응형·스크롤 개선 (`plugins/weather/widget.css`)**:
+    - `.wf` 세로 스크롤(`overflow-y: auto`), `@media (max-width: 760px)`에서 `.wf-head` 줄바꿈, `.wf-hours` 가로 스크롤 스냅, `.wf-days` 유연 컬럼 및 최소 행 높이(`52px`) 적용 (`test_weather.py` 통과)
+  - **레일 공간 확보 — 프로필 시트 통합 + 3손가락 위/아래 스와이프 (`web/src/deck/Deck.tsx`, `web/src/styles/deck.css`, `web/src/i18n/{ko,en}/hub.json`)**:
+    - 레일 하단 `rail-standby`(달)·`rail-prio`(번개) 버튼 제거(프로필 없는 구성에서만 `rail-controls` 예외 표시), `ProfileSheet`에 `StandbyControls` 통합 + `.pf-sheet` 스크롤·모바일 반응형 적용
+    - 세 손가락 아래로 스와이프 → `ScreenControlsSheet`(`화면 제어`: 유동 우선순위·어두워지지 않음 빠른 토글 + 대기/밝기 설정) 열기, 세 손가락 위로 스와이프 → 열린 시트 닫기 추가 (`npm --prefix web run build` 통과)
   - **에이전트 선택지/명령어 승인 위젯 3/4 레이아웃 & 중복 배너 제거 & 주황색 테두리 (`web/src/deck/{priority.ts,Deck.tsx}`, `web/src/core/store.ts`, `web/src/styles/deck.css`, `plugins/agents/widget.css`)**:
     - `agents_approvals`(질문·명령어 승인) 및 선택지 대기 세션(`waiting` + `choices`) 발생 시, 유동 우선순위 토글 여부와 무관하게 **오른쪽 3/4 영역**(가로 `16×10` 기준 `x: 4, y: 0, w: 12, h: 10`; 왼쪽 1/4은 원래 위치 유지, 경계 걸친 타일만 클리핑)을 비우고 `agents.questions` 위젯을 배치(`clearHeroArea`); 세로 스택에서는 상단 75% 높이로 표시
     - 에이전트 승인/질문용 팝업 배너(`approval_id` 또는 `until: "agents.attention"`)를 SSE 수신 및 `Banner` 렌더링 양쪽에서 차단해 중복 팝업 제거
@@ -53,7 +63,11 @@
 - 외부 모니터 DDC/CI 실패 시 소프트웨어 감마(`0.15`~`1.0`)로 폴백하며, 종료 시 `CGDisplayRestoreColorSyncSettings()`로 원복함.
 
 ## 4. Touched Files
-- `AI_HANDOFF.md`: 에이전트 3/4 위젯, 중복 팝업 제거, 차분한 주황색 테두리, SSE `build` 자동 리로드 핸드오프 최신화
+- `AI_HANDOFF.md`: macOS 스크롤 방향, 채우기 슬라이더 드래그, 날씨 모바일 시트, 프로필 시트 통합·3손가락 제스처 및 에이전트 3/4 위젯 통합 핸드오프 반영
+- `server/dashhub/macos/input.py`, `server/test_macos.py`: macOS 자연스러운 스크롤(`com.apple.swipescrolldirection`) 반영 및 단위 테스트 추가
+- `web/src/widgets/core.tsx`, `web/src/styles/deck.css`: 가로 `fill` 슬라이더 네이티브 `<input type="range">` 적용 및 드래그 안정화, `.pf-sheet`·모바일 반응형 스타일 추가
+- `plugins/weather/widget.css`: 모바일·가로 화면 전체화면 날씨 시트 반응형·스크롤 레이아웃 적용
+- `web/src/deck/Deck.tsx`, `web/src/i18n/{ko,en}/hub.json`: `ProfileSheet`에 대기/밝기 통합, `ScreenControlsSheet` 및 세 손가락 위/아래 스와이프 추가
 - `web/src/deck/{priority.ts,Deck.tsx}`, `web/src/core/store.ts`, `web/src/styles/deck.css`, `plugins/agents/widget.css`: 에이전트 질문/승인 오른쪽 3/4 영역 치환(`clearHeroArea`), 중복 배너 차단, 2px 주황 테두리 + 회전 광선 애니메이션(`@property --prio-angle`)
 - `server/dashhub/web.py`: SSE 20초 틱마다 `web/dist/index.html` `st_mtime` 변경 감지 시 `build` 이벤트 자동 전송
 - `plugins/agents/install.py`: `ANTIGRAVITY_APPROVALS`(기본값 `False`) 추가, `desired_key()`가 해당 플래그일 때만 `PreToolUse` 훅 포함
@@ -76,8 +90,8 @@
 - **OS별 동작 차이**: `plugins/apple_reminders/`와 `brightness.py` 감마 폴백/`focus.py` `lsappinfo` 수정은 macOS 전용 경로이며 Windows/Linux 실행에는 영향 없음.
 
 ## 6. Exact Next Steps
-1. macOS에서도 `custom` 브랜치 pull 및 `web/dist` 재빌드·`com.dashhub.dev` 재시작으로 에이전트 3/4 위젯·중복 팝업 제거·주황 테두리 및 SSE `build` 자동 리로드 반영.
-2. 아이폰 Safari에서 덱 레일 달(🌙) 아이콘으로 대기 시간·밝기 조절 실사용 확인.
+1. 아이폰 Safari 새로고침 후 (1) 날씨 전체화면 시트 스크롤·레이아웃, (2) `웹 브라우저` 페이지 `PC 소리` 채우기 슬라이더 드래그, (3) 줄어든 레일 하단·프로필 시트 통합 및 세 손가락 아래 스와이프 실사용 확인.
+2. Windows PC에서도 `custom` 브랜치 pull 후 `npm --prefix web run build`로 UI·슬라이더·날씨·프로필 시트 변경 반영(SSE `build` 이벤트로 자동 리로드).
 3. Windows PC에서 실제 게임 실행·종료 시 `게이머` 프로필 자동 전환 및 종료 후 `홈` 복귀 동작 검증.
 4. 필요 시 `companion/gradle/wrapper/gradle-wrapper.properties`의 `distributionSha256Sum`을 Gradle `9.7.1`용 체크섬으로 갱신하거나 `8.14.3`으로 복원 확인.
 
@@ -86,8 +100,8 @@
 - Antigravity `agy`의 VS Code 동시 질문/승인 미지원만 엔진 제약으로 기록 유지.
 
 ## 8. Session Log (최근 5개만 유지)
+- [2026-12-29 | macOS | Antigravity] macOS 스크롤 방향 반전 수정(`test_macos.py` 통과), 채우기 슬라이더 드래그 개선, 날씨 모바일 시트 스크롤/반응형 수정, `ProfileSheet`에 대기/밝기 통합 + 세 손가락 위/아래 스와이프(`ScreenControlsSheet`) 구현 및 `web/dist` 빌드 완료
 - [2026-12-29 | Windows | Antigravity] 에이전트 질문/승인 위젯 오른쪽 3/4 치환(`clearHeroArea`), 중복 팝업 배너 제거, 배경 틴트 없는 2px 주황 테두리·회전 광선 애니메이션, SSE `build` 자동 리로드 구현 및 iPhone 실기기 검증 완료
 - [2026-12-29 | Windows | Antigravity] `origin/custom`(`159fc33d`) 반영: Windows `DashHub` 작업 재시작 및 `hooks.json` `PreToolUse` 자동 제거 확인
 - [2026-12-29 | macOS | Antigravity] `origin/custom`(`05b5cd08`) pull 반영(`web/dist` 재빌드·`com.dashhub.dev` 재시작), `antigravity_approvals`에 맞춘 `PreToolUse` 훅 조건부 동기화 구현·검증(`test_hooks.py`/`test_more_agents.py`/`test_questions.py` 통과) 및 Auto 모드 복구
 - [2026-12-28 | Windows | Antigravity] 덱 내 `StandbySheet`(대기 전환 시간 프리셋/±30s/밝기 슬라이더/첫 터치 깨우기) 및 `POST /api/idle` 구현·빌드·검증 완료
-- [2026-12-28 | Windows | Antigravity] 4초 실행 게임 감시(`_watch_running`)·안티치트 프로세스명 폴백 구현, 런처 확장 활성화 및 독립 게임 9개 등록(62개 감지), 게이머 프로필·종료 시 홈 복귀 자동화 구성

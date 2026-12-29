@@ -555,7 +555,7 @@ function formatIdleTime(seconds: number) {
 	return t("hub.standby_min_sec", { m, s });
 }
 
-function StandbySheet() {
+function StandbyControls() {
 	const idle = effectiveIdle.value;
 	const seconds = idle.seconds ?? 0;
 	const pct = Math.round((idle.level ?? 0.6) * 100);
@@ -570,8 +570,7 @@ function StandbySheet() {
 	const setSeconds = (next: number) => void saveIdle({ seconds: Math.max(0, next) });
 	const commitLevel = (nextPct: number) => void saveIdle({ level: nextPct / 100 });
 	return (
-		<div class="sheet-body standby-sheet">
-			<h2 class="sheet-title">{t("hub.standby")}</h2>
+		<>
 			<p class="sheet-sub">
 				{seconds > 0 ? t("hub.standby_summary", { time: formatIdleTime(seconds), level: draftPct }) : t("hub.standby_never_hint")}
 			</p>
@@ -633,6 +632,34 @@ function StandbySheet() {
 				</button>
 			</div>
 			<p class="sheet-sub">{t(access.value === "view" ? "hub.standby_local_only" : "hub.standby_synced")}</p>
+		</>
+	);
+}
+
+function ScreenControlsSheet() {
+	const idle = effectiveIdle.value;
+	const seconds = idle.seconds ?? 0;
+	const lastOn = useRef(seconds > 0 ? seconds : 300);
+	if (seconds > 0) lastOn.current = seconds;
+	const toggleNever = () => void saveIdle({ seconds: seconds === 0 ? lastOn.current : 0 });
+	return (
+		<div class="sheet-body standby-sheet pf-sheet">
+			<h2 class="sheet-title">{t("hub.screen_controls")}</h2>
+			<div class="pf-keys pf-options">
+				<button
+					type="button"
+					class={`pf-key${dynamicPriority.value ? " on" : ""}`}
+					aria-pressed={dynamicPriority.value}
+					onClick={() => say(t(toggleDynamicPriority() ? "hub.dynamic_priority_on" : "hub.dynamic_priority_off"))}>
+					<Icon name="bolt" size={20} />
+					<span>{t("hub.dynamic_priority")}</span>
+				</button>
+				<button type="button" class={`pf-key${seconds === 0 ? " on" : ""}`} aria-pressed={seconds === 0} onClick={toggleNever}>
+					<Icon name="moon" size={20} />
+					<span>{t("hub.standby_never_short")}</span>
+				</button>
+			</div>
+			<StandbyControls />
 		</div>
 	);
 }
@@ -652,7 +679,7 @@ function ProfileSheet() {
 		if (active !== effectiveProfile.value) openProfile();
 	};
 	return (
-		<div class="sheet-body">
+		<div class="sheet-body pf-sheet">
 			<h2 class="sheet-title">{t("hub.profiles")}</h2>
 			<p class="sheet-sub">{t("hub.this_screen_shows")}</p>
 			<div class="pf-keys" role="group" aria-label={t("hub.profiles")}>
@@ -688,6 +715,11 @@ function ProfileSheet() {
 			<p class="sheet-sub">
 				{choice.locked ? t("hub.locked_this_screen_stays_on") : choice.follow ? t("hub.following_switches_when_you_bring") : t("hub.each_screen_keeps_its_own")}
 			</p>
+			<hr class="pf-divider" />
+			<div class="standby-sheet">
+				<h3 class="pf-heading">{t("hub.standby")}</h3>
+				<StandbyControls />
+			</div>
 		</div>
 	);
 }
@@ -914,6 +946,8 @@ export function Deck() {
 		window.addEventListener("keydown", onKey);
 		return () => window.removeEventListener("keydown", onKey);
 	}, [profileId, profile?.immersive, navFor]);
+	const hasProfiles = (d.profiles?.length ?? 0) > 0 && !pinnedPages.value.length;
+	const screenModeActive = dynamicPriority.value || (idle.seconds ?? 0) === 0;
 	const index = Math.min(pageIndex.value, count - 1);
 	const shift = (dx: number, animate: boolean) => {
 		const el = track.current;
@@ -963,6 +997,10 @@ export function Deck() {
 					three.current.fired = true;
 					if (dx > 0) showNav();
 					else hideNav();
+				} else if (Math.abs(dy) >= 40 && Math.abs(dy) > Math.abs(dx) * 1.25) {
+					three.current.fired = true;
+					if (dy > 0 && !sheet.value) openSheet(ScreenControlsSheet);
+					else if (dy < 0 && sheet.value) closeSheet();
 				}
 			}}
 			onTouchEnd={(e) => {
@@ -972,10 +1010,10 @@ export function Deck() {
 				three.current = null;
 			}}>
 			<nav class="rail" ref={rail} aria-label={t("editor.pages")} hidden={immersive}>
-				{(d.profiles?.length ?? 0) > 0 && !pinnedPages.value.length && (
+				{hasProfiles && (
 					<button
 						type="button"
-						class={`rail-btn rail-profile${profileChoice.value.locked ? " locked" : ""}`}
+						class={`rail-btn rail-profile${profileChoice.value.locked || screenModeActive ? " locked" : ""}`}
 						aria-label={t("hub.profile_name", { name: profile?.name ?? t("hub.all_pages") })}
 						title={profile?.name ?? t("hub.all_pages")}
 						onClick={() => openSheet(ProfileSheet)}>
@@ -993,25 +1031,14 @@ export function Deck() {
 					</button>
 				))}
 				<div class="rail-end">
-					{!editing.value && (
+					{!editing.value && !hasProfiles && (
 						<button
 							type="button"
-							class={`rail-btn rail-standby${(idle.seconds ?? 0) === 0 ? " on" : ""}`}
-							aria-label={t("hub.standby")}
-							title={t("hub.standby")}
-							onClick={() => openSheet(StandbySheet)}>
-							<Icon name="moon" size={20} />
-						</button>
-					)}
-					{!editing.value && (
-						<button
-							type="button"
-							class={`rail-btn rail-prio${dynamicPriority.value ? " on" : ""}`}
-							aria-pressed={dynamicPriority.value}
-							aria-label={t("hub.dynamic_priority")}
-							title={t(dynamicPriority.value ? "hub.dynamic_priority_on" : "hub.dynamic_priority_off")}
-							onClick={() => say(t(toggleDynamicPriority() ? "hub.dynamic_priority_on" : "hub.dynamic_priority_off"))}>
-							<Icon name="bolt" size={20} />
+							class={`rail-btn rail-controls${screenModeActive ? " on" : ""}`}
+							aria-label={t("hub.screen_controls")}
+							title={t("hub.screen_controls")}
+							onClick={() => openSheet(ScreenControlsSheet)}>
+							<Icon name="sliders" size={20} />
 						</button>
 					)}
 					{canFull && (

@@ -364,12 +364,15 @@ function Slider({ w, data, popup }: WidgetProps & { popup?: boolean }) {
 			? Boolean(lookup(s, meta.muted, params))
 			: false;
 	const [local, setLocal] = useState<number | null>(null);
+	const [dragging, setDragging] = useState(false);
 	const drag = useRef<{ from: number; value: number; moved: boolean; x: number; y: number } | null>(null);
 	const flight = useRef<{ busy: boolean; next: number | null }>({ busy: false, next: null });
 	const hold = useRef(0);
 	const knob = w.design === "knob";
+	const design = w.design || "fill";
 	const vertical = knob || w.direction === "v" || (w.direction !== "h" && w.h >= w.w);
 	const swipes = vertical && w.swipePages !== false;
+	const nativeFill = design === "fill" && !vertical;
 	const value = local ?? remote;
 
 	// One request at a time, the latest value wins: a slow device never gets an older value after the last one.
@@ -410,7 +413,6 @@ function Slider({ w, data, popup }: WidgetProps & { popup?: boolean }) {
 	}
 
 	const at = (e: PointerEvent) => (vertical ? -e.clientY : e.clientX);
-	const design = w.design || "fill";
 	const length = (el: HTMLElement) => {
 		if (knob) return KNOB_TRAVEL;
 		const rail = el.querySelector<HTMLElement>(".slider-rail");
@@ -418,59 +420,103 @@ function Slider({ w, data, popup }: WidgetProps & { popup?: boolean }) {
 		return Math.max(40, (vertical ? el.clientHeight : el.clientWidth) - 24);
 	};
 	const pct = t("hub.n", { n: Math.round(value * 100) });
+	const activeEl = useRef<HTMLElement | null>(null);
+	const endDrag = () => {
+		drag.current = null;
+		activeEl.current = null;
+		setDragging(false);
+	};
+	useEffect(() => {
+		if (!dragging || nativeFill) return;
+		const move = (e: PointerEvent) => {
+			const d = drag.current;
+			const el = activeEl.current;
+			if (!d || !el) return;
+			if (!d.moved) {
+				const dx = Math.abs(e.clientX - d.x);
+				if (swipes && dx > 3 && dx > Math.abs(e.clientY - d.y)) {
+					endDrag();
+					return;
+				}
+				if (Math.abs(at(e) - d.from) <= 3) return;
+			}
+			if (swipes) e.stopPropagation();
+			d.moved = true;
+			const raw = d.value + (at(e) - d.from) / length(el);
+			if (raw < 0 || raw > 1) Object.assign(d, { from: at(e), value: Math.min(1, Math.max(0, raw)) });
+			set(raw, false);
+		};
+		const up = (e: PointerEvent) => {
+			const d = drag.current;
+			const el = activeEl.current;
+			endDrag();
+			if (d?.moved && el) set(d.value + (at(e) - d.from) / length(el), true);
+		};
+		const cancel = () => {
+			if (drag.current?.moved) hold.current = window.setTimeout(() => setLocal(null), 6000);
+			endDrag();
+		};
+		window.addEventListener("pointermove", move);
+		window.addEventListener("pointerup", up);
+		window.addEventListener("pointercancel", cancel);
+		return () => {
+			window.removeEventListener("pointermove", move);
+			window.removeEventListener("pointerup", up);
+			window.removeEventListener("pointercancel", cancel);
+		};
+	}, [dragging, nativeFill, swipes, vertical, knob]);
 
 	return (
 		<div
-			class={`slider ${knob ? "" : vertical ? "v" : "h"}${design === "fill" ? "" : ` rail d-${design}`}${muted ? " muted" : ""}`}
+			class={`slider ${knob ? "" : vertical ? "v" : "h"}${design === "fill" ? "" : ` rail d-${design}`}${muted ? " muted" : ""}${dragging ? " dragging" : ""}`}
 			style={{ "--v": `${value * 100}%` }}
 			data-noswipe={!swipes || undefined}
-			role="slider"
-			tabIndex={0}
-			aria-label={w.label}
-			aria-orientation={vertical ? "vertical" : "horizontal"}
-			aria-valuemin={0}
-			aria-valuemax={100}
-			aria-valuenow={Math.round(value * 100)}
-			onPointerDown={(e) => {
-				if (editing.value || (e.target as HTMLElement).closest(".slider-tap")) return;
-				e.currentTarget.setPointerCapture(e.pointerId);
-				drag.current = { from: at(e), value, moved: false, x: e.clientX, y: e.clientY };
-			}}
-			onPointerMove={(e) => {
-				const d = drag.current;
-				if (!d) return;
-				if (!d.moved) {
-					const dx = Math.abs(e.clientX - d.x);
-					if (swipes && dx > 3 && dx > Math.abs(e.clientY - d.y)) {
-						drag.current = null;
-						return;
-					}
-					if (Math.abs(at(e) - d.from) <= 3) return;
-				}
-				// Once the slider owns the drag, the page under it must not start swiping.
-				if (swipes) e.stopPropagation();
-				d.moved = true;
-				const raw = d.value + (at(e) - d.from) / length(e.currentTarget);
-				if (raw < 0 || raw > 1) Object.assign(d, { from: at(e), value: Math.min(1, Math.max(0, raw)) });
-				set(raw, false);
-			}}
-			onPointerUp={(e) => {
-				const d = drag.current;
-				drag.current = null;
-				if (d?.moved) set(d.value + (at(e) - d.from) / length(e.currentTarget), true);
-			}}
-			onPointerCancel={() => {
-				if (drag.current?.moved) hold.current = window.setTimeout(() => setLocal(null), 6000);
-				drag.current = null;
-			}}
-			onKeyDown={(e) => {
-				const step = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key];
-				if (e.target !== e.currentTarget || editing.value) return;
-				const next = e.key === "Home" ? 0 : e.key === "End" ? 1 : step && value + step;
-				if (next === undefined) return;
-				e.preventDefault();
-				set(next, true);
-			}}>
+			role={nativeFill ? undefined : "slider"}
+			tabIndex={nativeFill ? undefined : 0}
+			aria-label={nativeFill ? undefined : w.label}
+			aria-orientation={nativeFill ? undefined : vertical ? "vertical" : "horizontal"}
+			aria-valuemin={nativeFill ? undefined : 0}
+			aria-valuemax={nativeFill ? undefined : 100}
+			aria-valuenow={nativeFill ? undefined : Math.round(value * 100)}
+			onPointerDown={
+				nativeFill
+					? undefined
+					: (e) => {
+							if (editing.value || (e.pointerType === "mouse" && e.button !== 0) || (e.target as HTMLElement).closest(".slider-tap")) return;
+							try {
+								e.currentTarget.setPointerCapture(e.pointerId);
+							} catch {}
+							activeEl.current = e.currentTarget;
+							drag.current = { from: at(e), value, moved: false, x: e.clientX, y: e.clientY };
+							setDragging(true);
+						}
+			}
+			onPointerMove={
+				nativeFill
+					? undefined
+					: (e) => {
+							const d = drag.current;
+							if (!swipes || !d) return;
+							if (!d.moved) {
+								const dx = Math.abs(e.clientX - d.x);
+								if (dx > 3 && dx > Math.abs(e.clientY - d.y)) return;
+								if (Math.abs(at(e) - d.from) <= 3) return;
+							}
+							e.stopPropagation();
+						}
+			}
+			onKeyDown={
+				nativeFill
+					? undefined
+					: (e) => {
+							const step = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key];
+							if (e.target !== e.currentTarget || editing.value) return;
+							const next = e.key === "Home" ? 0 : e.key === "End" ? 1 : step && value + step;
+							if (next === undefined) return;
+							e.preventDefault();
+							set(next, true);
+						}
+			}>
 			{design === "fill" ? (
 				<div class="slider-fill" style={vertical ? { height: `${value * 100}%` } : { width: `${value * 100}%` }} />
 			) : knob ? (
@@ -485,6 +531,31 @@ function Slider({ w, data, popup }: WidgetProps & { popup?: boolean }) {
 					<i class="slider-rail-fill" />
 					<i class="slider-knob" />
 				</div>
+			)}
+			{nativeFill && (
+				<input
+					class="slider-range"
+					type="range"
+					min={0}
+					max={100}
+					value={Math.round(value * 100)}
+					aria-label={w.label}
+					aria-valuetext={muted ? t("hub.muted") : pct}
+					disabled={editing.value}
+					data-noswipe
+					onPointerDown={() => setDragging(true)}
+					onPointerUp={() => setDragging(false)}
+					onPointerCancel={() => setDragging(false)}
+					onInput={(e) => {
+						const v = Number(e.currentTarget.value) / 100;
+						set(v, false);
+					}}
+					onChange={(e) => {
+						const v = Number(e.currentTarget.value) / 100;
+						set(v, true);
+						setDragging(false);
+					}}
+				/>
 			)}
 			{design === "glass" && (
 				<span class="slider-ico" aria-hidden="true">

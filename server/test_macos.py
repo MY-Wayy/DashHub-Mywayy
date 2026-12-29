@@ -563,6 +563,17 @@ def test_input():
         minput.hotkey("cmd+1")
         assert key.call_args_list[1].args[0] == minput.MODS["shift"][0]
         assert key.call_args_list[2].args[0] == 18
+    with mock.patch.object(minput, "require_access"), mock.patch.object(minput, "_post") as post:
+        with mock.patch.object(minput, "_natural_scroll", return_value=True):
+            minput.scroll(5)
+            assert minput.Q.CGEventGetIntegerValueField(post.call_args.args[0], minput.Q.kCGScrollWheelEventDeltaAxis1) == -5
+            minput.scroll(-5)
+            assert minput.Q.CGEventGetIntegerValueField(post.call_args.args[0], minput.Q.kCGScrollWheelEventDeltaAxis1) == 5
+        with mock.patch.object(minput, "_natural_scroll", return_value=False):
+            minput.scroll(5)
+            assert minput.Q.CGEventGetIntegerValueField(post.call_args.args[0], minput.Q.kCGScrollWheelEventDeltaAxis1) == 5
+            minput.scroll(-5)
+            assert minput.Q.CGEventGetIntegerValueField(post.call_args.args[0], minput.Q.kCGScrollWheelEventDeltaAxis1) == -5
 
 
 def test_permissions():

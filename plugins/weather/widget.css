@@ -223,11 +223,122 @@
   font-size: calc(14px * var(--ts, 1));
 }
 
+.wf {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}
+
 .wf-facts li {
   display: flex;
   align-items: center;
   gap: 5px;
   white-space: nowrap;
+}
+
+@media (max-height: 560px) {
+  .wf-head,
+  .wf-hours,
+  .wf-days {
+    flex: none;
+  }
+
+  .wf-days li {
+    flex: none;
+    min-height: 48px;
+    padding: 8px 0;
+  }
+}
+
+@media (max-width: 760px) {
+  .wf {
+    gap: 14px;
+    padding: calc(16px + var(--safe-t)) calc(16px + var(--safe-r)) calc(24px + var(--safe-b)) calc(16px + var(--safe-l));
+  }
+
+  .wf-head {
+    flex: none;
+    flex-wrap: wrap;
+    gap: 10px 12px;
+    padding-right: 52px;
+  }
+
+  .wf-head .wx-temp {
+    font-size: calc(44px * var(--ts, 1));
+  }
+
+  .wf-head > div {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+
+  .wf-facts {
+    flex: 1 0 calc(100% + 52px);
+    max-width: none;
+    margin: 4px -52px 0 0;
+    gap: 8px 14px;
+    font-size: calc(13px * var(--ts, 1));
+  }
+
+  .wf-hours {
+    flex: none;
+    grid-auto-columns: minmax(68px, 1fr);
+    gap: 8px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    touch-action: pan-x;
+    padding: 2px 0 4px;
+  }
+
+  .wf-hours::-webkit-scrollbar {
+    display: none;
+  }
+
+  .wf-hours li {
+    padding: 12px 6px;
+    scroll-snap-align: start;
+  }
+
+  .wf-hours .wf-time,
+  .wf-hours .wf-rain {
+    justify-content: center;
+    font-size: calc(12px * var(--ts, 1));
+    white-space: nowrap;
+  }
+
+  .wf-temp {
+    font-size: calc(17px * var(--ts, 1));
+  }
+
+  .wf-days {
+    flex: none;
+    padding: 4px 14px;
+  }
+
+  .wf-days li {
+    flex: none;
+    grid-template-columns: minmax(52px, 84px) 24px minmax(0, 1fr) auto auto;
+    gap: 8px;
+    min-height: 52px;
+    padding: 10px 0;
+  }
+
+  .wf-cond {
+    font-size: calc(13px * var(--ts, 1));
+  }
+
+  .wf-days .wf-rain {
+    font-size: calc(12px * var(--ts, 1));
+    white-space: nowrap;
+  }
+
+  .wf-range {
+    font-size: calc(14px * var(--ts, 1));
+    white-space: nowrap;
+  }
 }
 
 .wv {

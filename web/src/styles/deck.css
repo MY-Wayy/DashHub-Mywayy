@@ -744,15 +744,43 @@ button {
 	position: absolute;
 	inset: 0;
 	touch-action: none;
+	-webkit-user-select: none;
+	user-select: none;
+	cursor: pointer;
 }
 
 .slider-fill {
 	position: absolute;
+	pointer-events: none;
 	background: color-mix(in oklab, var(--tint) 62%, var(--tile));
 	transition:
 		width 90ms var(--ease),
 		height 90ms var(--ease),
 		background 180ms var(--ease);
+}
+
+.slider.dragging .slider-fill,
+.slider.dragging .slider-rail-fill,
+.slider.dragging .slider-knob {
+	transition: background 180ms var(--ease);
+}
+
+.slider-range {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	opacity: 0;
+	cursor: pointer;
+	touch-action: none;
+}
+
+.slider:has(.slider-range:focus-visible) {
+	outline: 2px solid var(--accent-hi);
+	outline-offset: -2px;
 }
 
 .slider.v .slider-fill {
@@ -772,6 +800,7 @@ button {
 
 .slider-tap {
 	position: absolute;
+	z-index: 1;
 	display: grid;
 	place-items: center;
 	width: 44px;
@@ -3945,7 +3974,33 @@ button {
 	padding: 0 18px;
 }
 
+.pf-sheet {
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+	touch-action: pan-y;
+	padding-bottom: calc(28px + var(--safe-b));
+}
+
+.pf-divider {
+	width: 100%;
+	height: 1px;
+	margin: 4px 0;
+	border: 0;
+	background: var(--line);
+	flex: none;
+}
+
+.pf-heading {
+	margin: 0;
+	font-size: calc(17px * var(--ts, 1));
+	font-weight: 600;
+	color: var(--text);
+}
+
 .standby-sheet {
+	display: flex;
+	flex-direction: column;
 	gap: 14px;
 }
 
@@ -4092,6 +4147,27 @@ button {
 .standby-range:focus-visible {
 	outline: 2px solid var(--slider-fill-color);
 	outline-offset: 4px;
+}
+
+@media (max-width: 600px) {
+	.pf-key {
+		width: calc((100% - 10px) / 2);
+		min-height: 84px;
+	}
+
+	.pf-options .pf-key {
+		min-height: 56px;
+		min-width: 0;
+		flex: 1 1 calc((100% - 10px) / 2);
+		padding: 8px 14px;
+	}
+
+	.standby-chip {
+		width: auto;
+		min-width: 72px;
+		min-height: 44px;
+		padding: 0 14px;
+	}
 }
 
 .feed {

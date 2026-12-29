@@ -142,10 +142,18 @@ def click(button="left", double=False):
                 time.sleep(0.05)
 
 
+def _natural_scroll():
+    from CoreFoundation import CFPreferencesAppSynchronize, CFPreferencesCopyAppValue, kCFPreferencesAnyApplication
+    CFPreferencesAppSynchronize(kCFPreferencesAnyApplication)
+    value = CFPreferencesCopyAppValue("com.apple.swipescrolldirection", kCFPreferencesAnyApplication)
+    return True if value is None else bool(value)
+
+
 def scroll(notches):
     require_access()
+    delta = -int(notches) if _natural_scroll() else int(notches)
     with LOCK:
-        _post(Q.CGEventCreateScrollWheelEvent(None, Q.kCGScrollEventUnitLine, 1, int(notches)))
+        _post(Q.CGEventCreateScrollWheelEvent(None, Q.kCGScrollEventUnitLine, 1, delta))
 
 
 def move(x, y, relative=False):
