@@ -380,14 +380,18 @@ addEventListener("resize", () => {
 });
 export const sheet = signal<Sheet | null>(null);
 const QUEUED_FOR = 60;
+const isAgentPromptBanner = (n: Notif | null | undefined) =>
+	Boolean(n && (n.approval_id || n.until === "agents.attention"));
 const waiting = (id?: string) => Boolean(id && state.value.agents_approvals?.[id]);
 const answering = () => waiting(banner.value?.approval_id) || waiting(sheet.value?.props.id);
 effect(() => {
 	const id = banner.value?.approval_id;
-	if (id && state.value.agents_resolved?.[id]) banner.value = null;
+	if (isAgentPromptBanner(banner.value) || (id && state.value.agents_resolved?.[id])) banner.value = null;
 	if (banner.value || answering() || !queued.length) return;
-	const fresh = queued.splice(0).filter((n) => (n.approval_id ? waiting(n.approval_id) : Date.now() / 1000 - n.time < QUEUED_FOR));
-	const next = fresh.find((n) => n.approval_id) ?? fresh[0];
+	const fresh = queued
+		.splice(0)
+		.filter((n) => !isAgentPromptBanner(n) && Date.now() / 1000 - n.time < QUEUED_FOR);
+	const next = fresh[0];
 	queued.push(...fresh.filter((n) => n !== next));
 	if (next) banner.value = next;
 });
@@ -911,7 +915,8 @@ function listen(sounds: boolean) {
 	});
 	source.addEventListener("notify", (e) => {
 		const next: Notif = JSON.parse((e as MessageEvent).data);
-		// A request that waits for an answer keeps the screen, here or in its sheet. What comes meanwhile is shown after it.
+		// Agent choices & command approvals render inline via the 3/4 widget; skip duplicate popup banners.
+		if (isAgentPromptBanner(next)) return;
 		if (answering()) queued.push({ ...next, time: Date.now() / 1000 });
 		else banner.value = next;
 	});

@@ -238,8 +238,8 @@ export function Tile({
 	w: Widget;
 	box?: Box;
 	machine?: string;
-	priority?: { color: string; docked?: boolean; onDismiss?: () => void };
-	highlight?: { color: string; sig: string };
+	priority?: { color: string; docked?: boolean; urgent?: boolean; hero?: boolean; onDismiss?: () => void };
+	highlight?: { color: string; sig: string; urgent?: boolean; hero?: boolean; onDismiss?: () => void };
 }) {
 	const Component = widgetFor(w.type);
 	const shown = priority ? true : isShown(w);
@@ -257,6 +257,9 @@ export function Tile({
 				? t("hosting.short_server")
 				: String((readings()[`pc-${pin.slice(3)}`] as { name?: string } | undefined)?.name ?? "PC");
 	const prioColor = priority?.color || highlight?.color;
+	const urgent = Boolean(priority?.urgent || highlight?.urgent);
+	const hero = Boolean(priority?.hero || highlight?.hero);
+	const onDismiss = priority?.onDismiss ?? highlight?.onDismiss;
 	const cls = [
 		"tile",
 		shown ? "" : "gone",
@@ -264,6 +267,8 @@ export function Tile({
 		priority ? "prio-in" : "",
 		priority?.docked ? "prio-corner" : "",
 		!priority && highlight ? "prio-ping" : "",
+		urgent ? "prio-urgent" : "",
+		hero ? "prio-hero" : "",
 	]
 		.filter(Boolean)
 		.join(" ");
@@ -276,7 +281,7 @@ export function Tile({
 			data-nofit={w.textFit === false ? "" : undefined}
 			inert={!shown}
 			style={{ ...place(box ?? w), ...tileStyle(w), ...(prioColor ? { "--prio-c": prioColor } : {}) }}>
-			{priority?.onDismiss && (
+			{onDismiss && (
 				<button
 					type="button"
 					class="prio-dismiss"
@@ -285,7 +290,7 @@ export function Tile({
 					title={t("hub.dismiss_priority")}
 					onClick={(e) => {
 						e.stopPropagation();
-						priority.onDismiss!();
+						onDismiss();
 					}}>
 					<Icon name="x" size={14} />
 				</button>
@@ -331,15 +336,17 @@ export function PageGrid({ page: given, live = true }: { page: Page; live?: bool
 	const scrolls = phone.value && !editing.value;
 	const stacked = scrolls && !own;
 	const dynOn = !editing.value && dynamicPriority.value;
+	const prioActive = !editing.value;
 	const now = useClock(live && dynOn, 30000);
 	const visibleWidgets = page.widgets.filter(isShown);
 	const baseBoxes = stacked ? stack(visibleWidgets) : arrange(page.widgets, isShown);
 	const gridCols = stacked ? STACK_COLS : page.cols * 2;
 	const gridRows = page.rows * 2;
-	const triggers = dynOn ? detectTriggers(state.value, now.getTime()) : [];
-	const plan = dynOn
+	const detected = prioActive ? detectTriggers(state.value, now.getTime()) : [];
+	const triggers = dynOn ? detected : detected.filter((tr) => tr.tier === 0);
+	const plan = triggers.length
 		? applyPriority(visibleWidgets, baseBoxes, gridCols, gridRows, triggers, dismissedPriority.value, stacked)
-		: { boxes: baseBoxes, injected: [], highlights: new Map<string, { color: string; sig: string }>(), extraRows: 0 };
+		: { boxes: baseBoxes, injected: [], highlights: new Map(), extraRows: 0 };
 	const boxes = plan.boxes;
 	const drawn =
 		(stacked ? "s" : "") +
@@ -371,17 +378,39 @@ export function PageGrid({ page: given, live = true }: { page: Page; live?: bool
 	return (
 		<div class={`grid${scrolls ? " stack" : ""}`} ref={grid} style={{ "--cols": gridCols, "--rows": gridRows + plan.extraRows }}>
 			{page.widgets
-				.filter((w) => !dynOn || !isShown(w) || boxes.has(w.id))
-				.map((w) => (
-					<Tile key={w.id} w={w} box={boxes.get(w.id)} machine={page.machine} highlight={plan.highlights.get(w.id)} />
-				))}
+				.filter((w) => !triggers.length || !isShown(w) || boxes.has(w.id))
+				.map((w) => {
+					const hl = plan.highlights.get(w.id);
+					return (
+						<Tile
+							key={w.id}
+							w={w}
+							box={boxes.get(w.id)}
+							machine={page.machine}
+							highlight={
+								hl
+									? {
+											...hl,
+											onDismiss: hl.dismissKey ? () => dismissPriority(hl.dismissKey!, hl.sig) : undefined,
+										}
+									: undefined
+							}
+						/>
+					);
+				})}
 			{plan.injected.map((it) => (
 				<Tile
 					key={`${it.key}:${it.sig}`}
 					w={it.widget}
 					box={it.box}
 					machine={page.machine}
-					priority={{ color: it.color, docked: it.docked, onDismiss: () => dismissPriority(it.key, it.sig) }}
+					priority={{
+						color: it.color,
+						docked: it.docked,
+						urgent: it.urgent,
+						hero: it.hero,
+						onDismiss: () => dismissPriority(it.key, it.sig),
+					}}
 				/>
 			))}
 		</div>
@@ -473,19 +502,7 @@ function Banner() {
 		banner.value = null;
 		if (current) openNotification(current);
 	};
-	if (approvalId && current)
-		return approval ? (
-			<section class="banner banner-approval show" data-noswipe aria-label={t("hub.permission_request")}>
-				<span class="banner-app">
-					{current.app} · {approval.project}
-				</span>
-				<strong class="banner-title">{t("hub.permission_needed")}</strong>
-				<button type="button" class="banner-close" aria-label={t("hub.hide_banner")} onClick={() => (banner.value = null)}>
-					<Icon name="x" size={18} />
-				</button>
-				<Approval key={approvalId} id={approvalId} />
-			</section>
-		) : null;
+	if ((approvalId || current?.until === "agents.attention") && current) return null;
 	return (
 		<button
 			class={`banner${current ? " show" : ""}${n?.sticky ? " sticky" : ""}`}

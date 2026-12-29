@@ -2795,3 +2795,17 @@
   flex: 1;
   min-height: 80px;
 }
+
+.tile.prio-urgent .aq-head svg,
+.tile.prio-urgent .aq-app {
+  color: var(--prio-c, #ff8a00);
+}
+
+.tile.prio-urgent .aq-count {
+  background: color-mix(in srgb, var(--prio-c, #ff8a00) 24%, transparent);
+  color: var(--prio-c, #ff8a00);
+}
+
+.tile.prio-urgent .aq-card {
+  border-color: color-mix(in srgb, var(--prio-c, #ff8a00) 45%, var(--line));
+}

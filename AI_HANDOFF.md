@@ -1,15 +1,21 @@
 # AI Session Handoff
 
 ## Metadata
-- Last Updated: 2026-12-29 02:36 (KST)
-- Last OS / Tool: macOS / Antigravity
-- Branch / Git Status: `custom` (`origin/custom` 추적; `plugins/agents/install.py`, `plugins/agents/plugin.py`, `AI_HANDOFF.md` 커밋 예정, `companion/gradle/wrapper/gradle-wrapper.properties`는 타임스탬프만 변경된 로컬 수정)
+- Last Updated: 2026-12-29 12:53 (KST)
+- Last OS / Tool: Windows / Antigravity
+- Branch / Git Status: `custom` (`origin/custom` 추적, 워킹 트리 clean)
 
 ## 1. Current Goal
-- `custom` 브랜치에서 DashHub를 Windows/macOS/iPhone 실기기 환경에서 안정적으로 상시 실행하면서, 커스텀 기능(빠른 게임 감지·게이머 프로필 자동 전환/홈 복귀, 덱 내 화면 대기·밝기 설정 시트, Antigravity/Kilo 브리지, 유동 우선순위 모드, 활성화된 독 기기 조회, macOS 전용 기능)을 유지·확장함.
+- `custom` 브랜치에서 DashHub를 Windows/macOS/iPhone 실기기 환경에서 안정적으로 상시 실행하면서, 커스텀 기능(에이전트 선택지/승인 3/4 위젯 & 주황색 테두리 하이라이트, 중복 팝업 배너 제거, SSE `build` 자동 리로드, 빠른 게임 감지·게이머 프로필 자동 전환/홈 복귀, 덱 내 화면 대기·밝기 설정 시트, Antigravity/Kilo 브리지, 유동 우선순위 모드, 활성화된 독 기기 조회, macOS 전용 기능)을 유지·확장함.
 
 ## 2. Current State (Done vs In Progress)
-- **완료된 작업 (Windows 독립 상시 실행 + 게임 자동 감지 + 덱 밝기/대기 설정 포함)**:
+- **완료된 작업 (에이전트 3/4 승인/질문 위젯 + 주황색 테두리 + 중복 팝업 제거 + SSE `build` 자동 리로드 포함)**:
+  - **에이전트 선택지/명령어 승인 위젯 3/4 레이아웃 & 중복 배너 제거 & 주황색 테두리 (`web/src/deck/{priority.ts,Deck.tsx}`, `web/src/core/store.ts`, `web/src/styles/deck.css`, `plugins/agents/widget.css`)**:
+    - `agents_approvals`(질문·명령어 승인) 및 선택지 대기 세션(`waiting` + `choices`) 발생 시, 유동 우선순위 토글 여부와 무관하게 **오른쪽 3/4 영역**(가로 `16×10` 기준 `x: 4, y: 0, w: 12, h: 10`; 왼쪽 1/4은 원래 위치 유지, 경계 걸친 타일만 클리핑)을 비우고 `agents.questions` 위젯을 배치(`clearHeroArea`); 세로 스택에서는 상단 75% 높이로 표시
+    - 에이전트 승인/질문용 팝업 배너(`approval_id` 또는 `until: "agents.attention"`)를 SSE 수신 및 `Banner` 렌더링 양쪽에서 차단해 중복 팝업 제거
+    - 배경 주황색 틴트 없이 **2px 주황색 테두리(`#ff8a00`) + 은은한 내부 펄스(`3.6s`) + 얇은 회전 광선(`4.5s`, `opacity: 0.72`, `mask-composite: exclude`)** 적용(iPhone Safari 실기기 테스트 완료: `딱 좋아요! (완벽)`)
+    - `server/dashhub/web.py`: SSE 20초 `time` 틱마다 `web/dist/index.html`의 `st_mtime` 변경을 감지해 `build` 이벤트를 전송하도록 개선(재빌드 후 서버 재시작 없이도 열린 아이폰/브라우저 탭 자동 리로드)
+  - **Windows `custom`(`159fc33d`) 반영 확인**: 작업 스케줄러 `DashHub` 재시작 및 `~/.gemini/config/hooks.json`에서 `PreToolUse` 자동 제거 확인(`PostToolUse`/`PreInvocation`/`Stop` 유지)
   - **Antigravity `PreToolUse` 훅 동기화 & Auto 모드 복구 (`plugins/agents/install.py`, `plugins/agents/plugin.py`)**:
     - `approval_hook.py`가 비승인 경로/`PreToolUse`에서 항상 `{"decision": "ask"}`를 반환해 Antigravity Auto 모드를 덮어쓰고 내장 `ask_question` 오류(`unexpected user interaction type: not permission`)까지 유발하던 원인 확인
     - `install.ANTIGRAVITY_APPROVALS`(기본값 `False`) 추가 및 `plugin.py` `start()`/`configure()`에서 `antigravity_approvals` 설정값에 따라 `desired_key()`의 `PreToolUse` 포함 여부를 동기화하도록 수정(옵션 OFF 시 `refresh()`가 `PreToolUse`를 재주입하지 않음; `test_hooks.py`, `test_more_agents.py`, `test_questions.py` 통과)
@@ -37,16 +43,19 @@
   - **AirPods 3유닛 배터리 (`server/dashhub/macos/hardware.py`, `plugins/battery/*`)**: `left`/`right`/`case` 개별 잔량(`parts`) 추출 및 Apple 스타일 3열 원형 게이지 표시
   - **macOS 외부 모니터 밝기 & 전면 앱 전환 (`server/dashhub/builtin/brightness.py`, `server/dashhub/focus.py`)**: DDC/CI 무응답(`6e80be`) 시 CoreGraphics 감마 폴백(`CGSetDisplayTransferByFormula`), `lsappinfo_pid()` 따옴표 없는 `pid = ...` 파싱 수정으로 `system.focus` 복구
 - **진행 중 / 미완료 작업**:
-  - Antigravity(`google.google-antigravity`)의 `ask_user_dashhub` 실호출 및 전역 룰 연동 확인 대기
+  - 없음 (iPhone 실기기에서 `dashhub-ask` MCP `ask_user_dashhub` 실호출·응답, 오른쪽 3/4 배치, 중복 팝업 제거, 주황색 테두리 애니메이션 모두 검증 완료)
 
 ## 3. Key Decisions & Constraints
 - 모든 커스텀 작업은 `main`이 아닌 `custom` 브랜치(`origin/custom`)에서 진행함.
+- 에이전트 선택지/명령어 승인 위젯은 유동 우선순위 ON/OFF와 무관하게 P0 `hero` 규칙으로 항상 오른쪽 3/4 영역을 비우고 표시하며, `approval_id`/`until: "agents.attention"` 배너는 중복이므로 표시하지 않음. 테두리 애니메이션은 배경 틴트 없이 2px 주황 테두리와 은은한 회전 광선으로 유지.
 - Antigravity `agy` 바이너리 제약으로 MCP `ask_user_dashhub`는 DashHub 전용(VS Code 미표시)이며, `approval_hook.py`가 `PreToolUse`에 `{"decision": "ask"}`를 반환하므로 Auto 모드를 방해하지 않도록 `antigravity_approvals: false`일 때는 `PreToolUse` 훅을 등록하지 않는 방식을 채택함(`{}`/`"allow"` 반환으로의 변경은 위험 명령까지 자동 허용될 우려가 있어 보류). Kilo Code는 `permission.asked`/`question.asked` 비동기 미러링으로 VS Code와 DashHub에 동시 표시됨.
 - macOS 14+ TCC 제약을 우회하기 위해 Apple 미리 알림은 `__TEXT,__info_plist` 내장 Obj-C 헬퍼(`data/apple_reminders_helper`)를 사용함.
 - 외부 모니터 DDC/CI 실패 시 소프트웨어 감마(`0.15`~`1.0`)로 폴백하며, 종료 시 `CGDisplayRestoreColorSyncSettings()`로 원복함.
 
 ## 4. Touched Files
-- `AI_HANDOFF.md`: macOS pull 재빌드·재시작, Antigravity `PreToolUse` 훅 조건부 동기화 및 Auto 모드 복구 내용 반영
+- `AI_HANDOFF.md`: 에이전트 3/4 위젯, 중복 팝업 제거, 차분한 주황색 테두리, SSE `build` 자동 리로드 핸드오프 최신화
+- `web/src/deck/{priority.ts,Deck.tsx}`, `web/src/core/store.ts`, `web/src/styles/deck.css`, `plugins/agents/widget.css`: 에이전트 질문/승인 오른쪽 3/4 영역 치환(`clearHeroArea`), 중복 배너 차단, 2px 주황 테두리 + 회전 광선 애니메이션(`@property --prio-angle`)
+- `server/dashhub/web.py`: SSE 20초 틱마다 `web/dist/index.html` `st_mtime` 변경 감지 시 `build` 이벤트 자동 전송
 - `plugins/agents/install.py`: `ANTIGRAVITY_APPROVALS`(기본값 `False`) 추가, `desired_key()`가 해당 플래그일 때만 `PreToolUse` 훅 포함
 - `plugins/agents/plugin.py`: `start()`/`configure()`에서 `install.ANTIGRAVITY_APPROVALS`를 설정값과 동기화하고 변경 시 `_refresh_hooks()` 실행
 - `plugins/game_launcher/{plugin.py,launchers.py}`: 4초 경량 실행 게임 감시(`_watch_running`) 및 안티치트 프로세스명 폴백(`find_running`)
@@ -60,26 +69,25 @@
 - `server/dashhub/focus.py`, `server/test_focus.py`: macOS `lsappinfo_pid()` 파싱 수정
 
 ## 5. OS / Environment Notes
-- **실행 중인 서버 (Windows)**: 작업 스케줄러 `DashHub`(`data/run-dashhub.ps1` / `data/stop-dashhub.ps1`, 로그 `data/dashhub-win.log`)가 `server/.venv`(Python 3.11.9)로 `python -m dashhub`를 에디터와 독립 상시 실행 중(포트 `47725`, `web/dist` 서빙). `web/` 변경 반영 시 `npm --prefix web run build` 후 작업 스케줄러 재시작 필요. `apple_reminders` 확장은 macOS 전용이라 Windows 시작 시 정상적으로 건너뜀.
+- **실행 중인 서버 (Windows)**: 작업 스케줄러 `DashHub`(`data/run-dashhub.ps1` / `data/stop-dashhub.ps1`, 로그 `data/dashhub-win.log`)가 `server/.venv`(Python 3.11.9)로 `python -m dashhub`를 에디터와 독립 상시 실행 중(포트 `47725`, `web/dist` 서빙). `web/` 변경 후 `npm --prefix web run build`만 해도 SSE `build` 자동 감지로 열린 탭이 20초 내 자동 새로고침됨(`server/` 변경 시에는 작업 스케줄러 재시작 필요). `apple_reminders` 확장은 macOS 전용이라 Windows 시작 시 정상적으로 건너뜀.
 - **실행 중인 개발 서버 (macOS)**: LaunchAgent `com.dashhub.dev` (로그 `data/dev.log`)가 `server/dev.py` 상시 실행 중 (Vite `:5173`, LAN `:42176`).
 - **Python 버전 주의 (Windows)**: Python 3.14에서는 `winsdk`·`quickjs` 빌드가 실패하므로 반드시 Python 3.11(`server/.venv`) 사용 필요.
-- **로컬 데이터/에이전트 설정 (Git 외부)**: `data/settings.json`(런처 확장 활성화), `data/plugins/steam-libraries.json`(독립 실행 게임 9개), `data/plugins/agents.json`(macOS: `antigravity_approvals: false`), `data/deck.json`(게이머 `hold: 5`, `게임 종료 시 홈으로 돌아가기` 자동화, `idle.seconds: 300`), Antigravity MCP/훅(`~/.gemini/config/hooks.json`은 macOS에서 `PreToolUse` 제거됨) 및 Kilo 브리지는 각 PC 로컬에 저장됨.
+- **로컬 데이터/에이전트 설정 (Git 외부)**: `data/settings.json`(런처 확장 활성화), `data/plugins/steam-libraries.json`(독립 실행 게임 9개), `data/plugins/agents.json`(macOS: `antigravity_approvals: false`), `data/deck.json`(게이머 `hold: 5`, `게임 종료 시 홈으로 돌아가기` 자동화, `idle.seconds: 300`), Antigravity MCP/훅(Windows·macOS 모두 `PreToolUse` 제거됨) 및 Kilo 브리지는 각 PC 로컬에 저장됨.
 - **OS별 동작 차이**: `plugins/apple_reminders/`와 `brightness.py` 감마 폴백/`focus.py` `lsappinfo` 수정은 macOS 전용 경로이며 Windows/Linux 실행에는 영향 없음.
 
 ## 6. Exact Next Steps
-1. VS Code/Antigravity 창 새로고침(또는 새 대화) 후 Auto 모드에서 불필요한 `run_command` 권한 프롬프트가 사라졌는지 및 `dashhub-ask` MCP가 정상 동작하는지 확인.
-2. Windows PC에서도 `custom` 브랜치 pull 후 필요 시 `antigravity_approvals: false` 설정으로 `PreToolUse` 훅 자동 정리 및 `web/dist` 반영.
-3. 아이폰 Safari 새로고침 후 덱 레일 달(🌙) 아이콘으로 대기 시간·밝기 조절 실사용 확인.
-4. Windows PC에서 실제 게임 실행·종료 시 `게이머` 프로필 자동 전환 및 종료 후 `홈` 복귀 동작 검증.
-5. 필요 시 `companion/gradle/wrapper/gradle-wrapper.properties`의 `distributionSha256Sum`을 Gradle `9.7.1`용 체크섬으로 갱신하거나 `8.14.3`으로 복원 확인.
+1. macOS에서도 `custom` 브랜치 pull 및 `web/dist` 재빌드·`com.dashhub.dev` 재시작으로 에이전트 3/4 위젯·중복 팝업 제거·주황 테두리 및 SSE `build` 자동 리로드 반영.
+2. 아이폰 Safari에서 덱 레일 달(🌙) 아이콘으로 대기 시간·밝기 조절 실사용 확인.
+3. Windows PC에서 실제 게임 실행·종료 시 `게이머` 프로필 자동 전환 및 종료 후 `홈` 복귀 동작 검증.
+4. 필요 시 `companion/gradle/wrapper/gradle-wrapper.properties`의 `distributionSha256Sum`을 Gradle `9.7.1`용 체크섬으로 갱신하거나 `8.14.3`으로 복원 확인.
 
 ## 7. Open Questions / Blockers
 - `companion/gradle/wrapper/gradle-wrapper.properties`가 `gradle-9.7.1-bin.zip`으로 변경되었으나 `distributionSha256Sum`은 기존 `8.14.3` 값이 남아 있어 Gradle 빌드 시 체크섬 불일치 가능성 있음.
 - Antigravity `agy`의 VS Code 동시 질문/승인 미지원만 엔진 제약으로 기록 유지.
 
 ## 8. Session Log (최근 5개만 유지)
+- [2026-12-29 | Windows | Antigravity] 에이전트 질문/승인 위젯 오른쪽 3/4 치환(`clearHeroArea`), 중복 팝업 배너 제거, 배경 틴트 없는 2px 주황 테두리·회전 광선 애니메이션, SSE `build` 자동 리로드 구현 및 iPhone 실기기 검증 완료
+- [2026-12-29 | Windows | Antigravity] `origin/custom`(`159fc33d`) 반영: Windows `DashHub` 작업 재시작 및 `hooks.json` `PreToolUse` 자동 제거 확인
 - [2026-12-29 | macOS | Antigravity] `origin/custom`(`05b5cd08`) pull 반영(`web/dist` 재빌드·`com.dashhub.dev` 재시작), `antigravity_approvals`에 맞춘 `PreToolUse` 훅 조건부 동기화 구현·검증(`test_hooks.py`/`test_more_agents.py`/`test_questions.py` 통과) 및 Auto 모드 복구
 - [2026-12-28 | Windows | Antigravity] 덱 내 `StandbySheet`(대기 전환 시간 프리셋/±30s/밝기 슬라이더/첫 터치 깨우기) 및 `POST /api/idle` 구현·빌드·검증 완료
 - [2026-12-28 | Windows | Antigravity] 4초 실행 게임 감시(`_watch_running`)·안티치트 프로세스명 폴백 구현, 런처 확장 활성화 및 독립 게임 9개 등록(62개 감지), 게이머 프로필·종료 시 홈 복귀 자동화 구성
-- [2026-12-28 | Windows | Antigravity] Windows 작업 스케줄러 `DashHub`(`data/run-dashhub.ps1`) 등록으로 에디터/서버 재시작과 무관한 독립 상시 실행 구성
-- [2026-12-27 | Windows | Antigravity] Python 3.11.9 기반 `server/.venv`·`web/dist` 빌드, `custom`(`54ea1759`) 재빌드·서버 실행(`:47725`), Antigravity MCP/훅 및 Kilo 브리지 설치 완료

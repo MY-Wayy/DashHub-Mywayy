@@ -4752,6 +4752,78 @@ button {
 	animation: prio-border-fade 2.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
+/* Urgent P0 agent choices & approvals: 3/4 hero presence + direct animated orange border highlight */
+@property --prio-angle {
+	syntax: "<angle>";
+	inherits: false;
+	initial-value: 0deg;
+}
+
+.tile.prio-hero {
+	z-index: 5;
+}
+
+.grid.stack > .tile.prio-hero {
+	min-height: calc((100dvh - var(--rail, 60px) - var(--safe-t, 0px) - var(--safe-b, 0px) - 24px) * 0.75);
+}
+
+.tile.prio-urgent {
+	border: 2px solid var(--prio-c, #ff8a00);
+	box-shadow: inset 0 0 12px rgba(255, 138, 0, 0.1);
+	animation: prio-urgent-pulse 3.6s ease-in-out infinite;
+}
+
+.tile.prio-urgent::after,
+.tile.prio-in.prio-urgent::after,
+.tile.prio-ping.prio-urgent::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	padding: 2px;
+	border: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	z-index: 20;
+	opacity: 0.72;
+	background: conic-gradient(
+		from var(--prio-angle),
+		transparent 0deg,
+		transparent 275deg,
+		rgba(255, 160, 40, 0.28) 310deg,
+		rgba(255, 190, 92, 0.72) 340deg,
+		rgba(255, 160, 40, 0.35) 354deg,
+		transparent 360deg
+	);
+	-webkit-mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	-webkit-mask-composite: xor;
+	mask:
+		linear-gradient(#000 0 0) content-box,
+		linear-gradient(#000 0 0);
+	mask-composite: exclude;
+	box-shadow: none;
+	animation: prio-urgent-spin 4.5s linear infinite;
+}
+
+@keyframes prio-urgent-spin {
+	to {
+		--prio-angle: 360deg;
+	}
+}
+
+@keyframes prio-urgent-pulse {
+	0%,
+	100% {
+		border-color: rgba(255, 138, 0, 0.85);
+		box-shadow: inset 0 0 14px rgba(255, 138, 0, 0.12);
+	}
+	50% {
+		border-color: rgba(255, 168, 56, 0.55);
+		box-shadow: inset 0 0 6px rgba(255, 138, 0, 0.05);
+	}
+}
+
 .prio-dismiss {
 	position: absolute;
 	top: 6px;
@@ -4806,12 +4878,22 @@ button {
 @media (prefers-reduced-motion: reduce) {
 	.tile.prio-in,
 	.tile.prio-in::after,
-	.tile.prio-ping::after {
+	.tile.prio-ping::after,
+	.tile.prio-urgent,
+	.tile.prio-urgent::after,
+	.tile.prio-in.prio-urgent::after,
+	.tile.prio-ping.prio-urgent::after {
 		animation: none;
 	}
-	.tile.prio-in::after,
-	.tile.prio-ping::after {
+	.tile.prio-in:not(.prio-urgent)::after,
+	.tile.prio-ping:not(.prio-urgent)::after,
+	.tile.prio-urgent::after,
+	.tile.prio-in.prio-urgent::after,
+	.tile.prio-ping.prio-urgent::after {
 		opacity: 0;
+	}
+	.tile.prio-urgent {
+		border-color: #ff8a00;
 	}
 	.gallery .gl-frame,
 	.fx-slide .gl-frame {

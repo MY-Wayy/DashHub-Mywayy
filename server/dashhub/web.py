@@ -147,7 +147,8 @@ async def events(req):
         loop = asyncio.get_running_loop()
         next_sync = loop.time() + CLOCK_SYNC_INTERVAL
         index = WEB / "index.html"
-        await resp.write(_sse("build", index.stat().st_mtime if index.exists() else 0))
+        built = index.stat().st_mtime if index.exists() else 0
+        await resp.write(_sse("build", built))
         first = deck_now()
         now = state_now(req["see"], req["commands"])
         sent = set(now)
@@ -165,6 +166,10 @@ async def events(req):
             else:
                 event, data = "time", time.time()
                 next_sync = loop.time() + CLOCK_SYNC_INTERVAL
+                latest = index.stat().st_mtime if index.exists() else 0
+                if latest != built:
+                    built = latest
+                    await resp.write(_sse("build", built))
             # After a tap several extensions report at once: one message, so the screen redraws once.
             while event == "state" and not queue.empty():
                 held = queue.get_nowait()

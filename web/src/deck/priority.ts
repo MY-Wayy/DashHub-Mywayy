@@ -3,7 +3,7 @@ import type { Widget } from "../core/store";
 export type Box = { x: number; y: number; w: number; h: number };
 
 export type PriorityTier = 0 | 1 | 2 | 3 | 4 | 5;
-export type PriorityShape = "card" | "compact";
+export type PriorityShape = "hero" | "card" | "compact";
 
 export type PriorityTrigger = {
 	key: string;
@@ -11,6 +11,7 @@ export type PriorityTrigger = {
 	tier: PriorityTier;
 	shape: PriorityShape;
 	color: string;
+	urgent?: boolean;
 	widget: Widget;
 	matchesExisting: (w: Widget) => boolean;
 };
@@ -20,14 +21,24 @@ export type InjectedTile = {
 	sig: string;
 	color: string;
 	docked: boolean;
+	urgent?: boolean;
+	hero?: boolean;
 	box: Box;
 	widget: Widget;
+};
+
+export type TileHighlight = {
+	color: string;
+	sig: string;
+	urgent?: boolean;
+	hero?: boolean;
+	dismissKey?: string;
 };
 
 export type PriorityPlan = {
 	boxes: Map<string, Box>;
 	injected: InjectedTile[];
-	highlights: Map<string, { color: string; sig: string }>;
+	highlights: Map<string, TileHighlight>;
 	extraRows: number;
 };
 
@@ -109,34 +120,44 @@ export function detectTriggers(
 	const leadMinutes = opts.leadMinutes ?? 10;
 	const triggers: PriorityTrigger[] = [];
 
-	// P0: Interactive AI Agent questions or permission requests waiting for user response
+	// P0: Interactive AI Agent questions, choices, or command permission requests waiting for user response
 	const approvals = live.agents_approvals as Record<string, any> | undefined;
 	const approvalList = approvals ? Object.values(approvals).filter(Boolean) : [];
-	if (approvalList.length > 0) {
-		const ids = approvalList
-			.map((a) => String(a.id ?? ""))
+	const sessions = Array.isArray(live.agents?.sessions) ? live.agents.sessions : [];
+	const waitingChoices = sessions.filter(
+		(s: any) => s && s.status === "waiting" && Array.isArray(s.choices) && s.choices.length > 0 && !(s.approvals?.length)
+	);
+	if (approvalList.length > 0 || waitingChoices.length > 0) {
+		const ids = [
+			...approvalList.map((a) => `a:${String(a.id ?? "")}`),
+			...waitingChoices.map((s: any) => `w:${String(s.agent ?? "")}:${String(s.id ?? "")}`),
+		]
 			.sort()
 			.join(",");
-		const hasQuestion = approvalList.some((a) => a.kind === "question");
 		triggers.push({
 			key: "prio:agents_questions",
 			sig: `q:${ids}`,
 			tier: 0,
-			shape: "card",
-			color: hasQuestion ? "#6366f1" : "#f59e0b",
+			shape: "hero",
+			color: "#ff8a00",
+			urgent: true,
 			widget: {
 				id: "__prio_agents_questions",
 				type: "agents.questions",
 				only: "all",
 				x: 0,
 				y: 0,
-				w: 6,
-				h: 4,
+				w: 12,
+				h: 10,
 			},
 			matchesExisting: (w) => {
 				if (w.type !== "agents.questions") return false;
 				if (!w.only || w.only === "all") return true;
-				return approvalList.some((a) => String(a.app ?? "").toLowerCase().includes(String(w.only).toLowerCase()));
+				const only = String(w.only).toLowerCase();
+				return (
+					approvalList.some((a) => String(a.app ?? "").toLowerCase().includes(only)) ||
+					waitingChoices.some((s: any) => String(s.agent ?? "").toLowerCase() === only)
+				);
 			},
 		});
 	}
@@ -305,6 +326,30 @@ function rebalanceVerticalHalf(
 }
 
 /**
+ * Clear the 3/4 hero rectangle and preserve widgets in the untouched 1/4 strip
+ * at their original coordinates (clipping any widget that crosses the boundary).
+ */
+function clearHeroArea(
+	baseBoxes: Map<string, Box>,
+	existingId: string | undefined,
+	stripEnd: number,
+	horizontal: boolean
+): Map<string, Box> {
+	const out = new Map<string, Box>();
+	for (const [id, b] of baseBoxes.entries()) {
+		if (existingId && id === existingId) continue;
+		if (horizontal) {
+			if (b.x >= stripEnd) continue;
+			out.set(id, b.x + b.w > stripEnd ? { ...b, w: stripEnd - b.x } : { ...b });
+		} else {
+			if (b.y >= stripEnd) continue;
+			out.set(id, b.y + b.h > stripEnd ? { ...b, h: stripEnd - b.y } : { ...b });
+		}
+	}
+	return out;
+}
+
+/**
  * Compute dynamic priority boxes, injected widgets, and border highlights on top of
  * a page's already-arranged layout (`baseBoxes`). Does not mutate `baseBoxes` or `page`.
  */
@@ -321,14 +366,89 @@ export function applyPriority(
 	const boxes = new Map<string, Box>();
 	for (const [id, b] of baseBoxes.entries()) boxes.set(id, { ...b });
 	const injected: InjectedTile[] = [];
-	const highlights = new Map<string, { color: string; sig: string }>();
+	const highlights = new Map<string, TileHighlight>();
 
-	if (!triggers.length || !widgets.length) {
+	if (!triggers.length) {
 		return { boxes, injected, highlights, extraRows: 0 };
 	}
 
 	const activeTriggers = triggers.filter((tr) => dismissed[tr.key] !== tr.sig);
 	if (!activeTriggers.length) {
+		return { boxes, injected, highlights, extraRows: 0 };
+	}
+
+	// P0 hero prompt (agent choices / command approvals): clear the 3/4 area and mount it right there.
+	const heroTrigger = activeTriggers.find((tr) => tr.shape === "hero");
+	if (heroTrigger) {
+		const existing = widgets.find((w) => heroTrigger.matchesExisting(w));
+		if (stacked) {
+			const heroH = Math.max(6, Math.round(gridRows * 0.75));
+			const heroBox: Box = { x: 0, y: 0, w: gridCols, h: heroH };
+			const shifted = new Map<string, Box>();
+			for (const [id, b] of boxes.entries()) {
+				if (existing && id === existing.id) continue;
+				shifted.set(id, { ...b, y: b.y + heroH });
+			}
+			if (existing) {
+				shifted.set(existing.id, heroBox);
+				highlights.set(existing.id, {
+					color: heroTrigger.color,
+					sig: heroTrigger.sig,
+					urgent: true,
+					hero: true,
+					dismissKey: heroTrigger.key,
+				});
+			} else {
+				injected.push({
+					key: heroTrigger.key,
+					sig: heroTrigger.sig,
+					color: heroTrigger.color,
+					docked: false,
+					urgent: true,
+					hero: true,
+					box: heroBox,
+					widget: { ...heroTrigger.widget, ...heroBox },
+				});
+			}
+			return { boxes: shifted, injected, highlights, extraRows: heroH };
+		}
+
+		// Landscape: keep left 1/4 untouched, clear right 3/4 (matches user screenshot: x=4..16 on a 16x10 grid).
+		// Portrait: keep top 1/4 untouched, clear bottom 3/4.
+		const landscape = gridCols >= gridRows;
+		const heroW = landscape ? Math.max(2, Math.min(gridCols - 1, Math.round(gridCols * 0.75))) : gridCols;
+		const heroH = landscape ? gridRows : Math.max(2, Math.min(gridRows - 1, Math.round(gridRows * 0.75)));
+		const stripEnd = landscape ? gridCols - heroW : gridRows - heroH;
+		const heroBox: Box = landscape
+			? { x: stripEnd, y: 0, w: heroW, h: gridRows }
+			: { x: 0, y: stripEnd, w: gridCols, h: heroH };
+		const nextBoxes = clearHeroArea(baseBoxes, existing?.id, stripEnd, landscape);
+
+		if (existing) {
+			nextBoxes.set(existing.id, heroBox);
+			highlights.set(existing.id, {
+				color: heroTrigger.color,
+				sig: heroTrigger.sig,
+				urgent: true,
+				hero: true,
+				dismissKey: heroTrigger.key,
+			});
+		} else {
+			injected.push({
+				key: heroTrigger.key,
+				sig: heroTrigger.sig,
+				color: heroTrigger.color,
+				docked: false,
+				urgent: true,
+				hero: true,
+				box: heroBox,
+				widget: { ...heroTrigger.widget, ...heroBox },
+			});
+		}
+		return { boxes: nextBoxes, injected, highlights, extraRows: 0 };
+	}
+
+	if (!widgets.length) {
 		return { boxes, injected, highlights, extraRows: 0 };
 	}
 
